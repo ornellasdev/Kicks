@@ -1,0 +1,85 @@
+name: KICKS CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  backend-checks:
+    name: Azure Functions TypeCheck & Domain Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Backend/AzureFunctions
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Run domain test suite
+        run: npm test
+
+  sql-and-security-audit:
+    name: Supabase Migrations & Secrets Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Supabase SQL migrations (RLS + search_path)
+        run: |
+          set -euo pipefail
+          for sql_file in Backend/Supabase/migrations/*.sql; do
+            echo "Checking $sql_file..."
+            grep -q "ENABLE ROW LEVEL SECURITY" "$sql_file"
+            if grep -q "SECURITY DEFINER" "$sql_file"; then
+              grep -q "SET search_path = ''" "$sql_file"
+            fi
+          done
+
+      - name: Check for hardcoded secrets
+        run: |
+          set -euo pipefail
+          if grep -rnE "PLAYFAB_SECRET_KEY=[A-Za-z0-9]{8,}|SUPABASE_SERVICE_ROLE_KEY=[A-Za-z0-9._-]{12,}" Source/ Config/ Backend/ --exclude="local.settings.example.json"; then
+            echo "ERROR: Potential hardcoded secret detected!"
+            exit 1
+          fi
+          echo "No hardcoded secrets found."
+
+  ue5-header-hygiene:
+    name: UE5 Header & Generated Include Hygiene
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify .generated.h includes on all UHT headers
+        run: |
+          set -euo pipefail
+          for h in $(find Source/Kicks -name "*.h"); do
+            if grep -qE "UCLASS\(|USTRUCT\(|UENUM\(" "$h"; then
+              base=$(basename "$h" .h)
+              if ! grep -q "#include \"${base}.generated.h\"" "$h"; then
+                echo "ERROR: Missing #include \"${base}.generated.h\" in $h"
+                exit 1
+              fi
+            fi
+          done
+          echo "All UHT headers include their matching .generated.h."

@@ -1,0 +1,14 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    "PLAYFAB_TITLE_ID": "",
+    "PLAYFAB_SECRET_KEY": "",
+    "PLAYFAB_KP_CURRENCY_ID": "KP",
+    "PLAYFAB_KC_CURRENCY_ID": "KC",
+    "PLAYFAB_ATHLETE_CATALOG_ITEM_ID": "kicks_procedural_athlete",
+    "SUPABASE_URL": "",
+    "SUPABASE_SERVICE_ROLE_KEY": ""
+  }
+}

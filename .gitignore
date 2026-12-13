@@ -50,8 +50,11 @@ Thumbs.db
 *.blend1
 *.blend2
 
-# Variáveis de ambiente e segredos locais (Supabase / EOS)
+# Variáveis de ambiente e segredos locais (PlayFab / Supabase / Azure)
 .env
 .env.local
 .env.*.local
 Config/DefaultEngine.local.ini
+Backend/AzureFunctions/local.settings.json
+node_modules/
+Backend/AzureFunctions/dist/

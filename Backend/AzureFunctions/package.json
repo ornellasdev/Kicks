@@ -1,0 +1,23 @@
+{
+  "name": "kicks-azure-functions",
+  "version": "1.4.0",
+  "description": "KICKS Backend — Azure Functions v4 bridging Azure PlayFab Economy v2 / MMR and Supabase Global Registry.",
+  "main": "dist/src/index.js",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "start": "func start"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.6.0",
+    "@supabase/supabase-js": "^2.49.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "typescript": "^5.8.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
