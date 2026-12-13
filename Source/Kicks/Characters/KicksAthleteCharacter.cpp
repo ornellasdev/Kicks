@@ -4,6 +4,9 @@
 #include "Components/CapsuleComponent.h"
 #include "Movement/KicksMovementComponent.h"
 #include "Movement/KicksStaminaComponent.h"
+#include "Net/UnrealNetwork.h"
+#include "Passing/KicksPassingComponent.h"
+#include "Shooting/KicksShootingComponent.h"
 
 AKicksAthleteCharacter::AKicksAthleteCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<UKicksMovementComponent>(ACharacter::CharacterMovementComponentName))
@@ -21,6 +24,23 @@ AKicksAthleteCharacter::AKicksAthleteCharacter(const FObjectInitializer& ObjectI
 	AttributeComponent = CreateDefaultSubobject<UKicksAttributeComponent>(TEXT("AttributeComponent"));
 	StaminaComponent = CreateDefaultSubobject<UKicksStaminaComponent>(TEXT("StaminaComponent"));
 	BallControlComponent = CreateDefaultSubobject<UKicksBallControlComponent>(TEXT("BallControlComponent"));
+	PassingComponent = CreateDefaultSubobject<UKicksPassingComponent>(TEXT("PassingComponent"));
+	ShootingComponent = CreateDefaultSubobject<UKicksShootingComponent>(TEXT("ShootingComponent"));
+}
+
+void AKicksAthleteCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(AKicksAthleteCharacter, TeamSide);
+}
+
+void AKicksAthleteCharacter::SetTeamSide(EKicksTeamSide NewTeamSide)
+{
+	if (HasAuthority())
+	{
+		TeamSide = NewTeamSide;
+	}
 }
 
 void AKicksAthleteCharacter::ApplyMoveIntent(const FVector2D& WorldMoveDirection)
@@ -53,6 +73,58 @@ void AKicksAthleteCharacter::SetShieldIntent(bool bWantsShield)
 	if (BallControlComponent)
 	{
 		BallControlComponent->SetShielding(bWantsShield);
+	}
+}
+
+void AKicksAthleteCharacter::BeginPassIntent(EKicksPassType PassType)
+{
+	if (ShootingComponent && ShootingComponent->IsChargingOrWindingUp())
+	{
+		ShootingComponent->CancelShot();
+	}
+	if (PassingComponent)
+	{
+		PassingComponent->BeginPassCharge(PassType);
+	}
+}
+
+void AKicksAthleteCharacter::ReleasePassIntent()
+{
+	if (PassingComponent)
+	{
+		PassingComponent->ReleasePassCharge();
+	}
+}
+
+void AKicksAthleteCharacter::BeginShotIntent(EKicksShotType ShotType)
+{
+	if (PassingComponent && PassingComponent->IsChargingPass())
+	{
+		PassingComponent->CancelPassCharge();
+	}
+	if (ShootingComponent)
+	{
+		ShootingComponent->BeginShotCharge(ShotType);
+	}
+}
+
+void AKicksAthleteCharacter::ReleaseShotIntent()
+{
+	if (ShootingComponent)
+	{
+		ShootingComponent->ReleaseShotCharge();
+	}
+}
+
+void AKicksAthleteCharacter::CancelActionIntent()
+{
+	if (PassingComponent)
+	{
+		PassingComponent->CancelPassCharge();
+	}
+	if (ShootingComponent)
+	{
+		ShootingComponent->CancelShot();
 	}
 }
 

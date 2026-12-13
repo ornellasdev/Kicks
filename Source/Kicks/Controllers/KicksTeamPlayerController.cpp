@@ -3,6 +3,7 @@
 #include "Camera/KicksCameraRig.h"
 #include "Characters/KicksAthleteCharacter.h"
 #include "Core/KicksGameState.h"
+#include "Core/KicksTypes.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -62,6 +63,46 @@ void AKicksTeamPlayerController::SetupInputComponent()
 			EnhancedInput->BindAction(ShieldAction, ETriggerEvent::Completed, this, &AKicksTeamPlayerController::HandleShieldCompleted);
 			EnhancedInput->BindAction(ShieldAction, ETriggerEvent::Canceled, this, &AKicksTeamPlayerController::HandleShieldCompleted);
 		}
+		if (PassShortAction)
+		{
+			EnhancedInput->BindAction(PassShortAction, ETriggerEvent::Started, this, &AKicksTeamPlayerController::HandlePassShortStarted);
+			EnhancedInput->BindAction(PassShortAction, ETriggerEvent::Completed, this, &AKicksTeamPlayerController::HandlePassReleased);
+			EnhancedInput->BindAction(PassShortAction, ETriggerEvent::Canceled, this, &AKicksTeamPlayerController::HandlePassReleased);
+		}
+		if (PassThroughAction)
+		{
+			EnhancedInput->BindAction(PassThroughAction, ETriggerEvent::Started, this, &AKicksTeamPlayerController::HandlePassThroughStarted);
+			EnhancedInput->BindAction(PassThroughAction, ETriggerEvent::Completed, this, &AKicksTeamPlayerController::HandlePassReleased);
+			EnhancedInput->BindAction(PassThroughAction, ETriggerEvent::Canceled, this, &AKicksTeamPlayerController::HandlePassReleased);
+		}
+		if (CrossAction)
+		{
+			EnhancedInput->BindAction(CrossAction, ETriggerEvent::Started, this, &AKicksTeamPlayerController::HandleCrossStarted);
+			EnhancedInput->BindAction(CrossAction, ETriggerEvent::Completed, this, &AKicksTeamPlayerController::HandlePassReleased);
+			EnhancedInput->BindAction(CrossAction, ETriggerEvent::Canceled, this, &AKicksTeamPlayerController::HandlePassReleased);
+		}
+		if (ShootAction)
+		{
+			EnhancedInput->BindAction(ShootAction, ETriggerEvent::Started, this, &AKicksTeamPlayerController::HandleShootStarted);
+			EnhancedInput->BindAction(ShootAction, ETriggerEvent::Completed, this, &AKicksTeamPlayerController::HandleShootReleased);
+			EnhancedInput->BindAction(ShootAction, ETriggerEvent::Canceled, this, &AKicksTeamPlayerController::HandleShootReleased);
+		}
+		if (FinesseModAction)
+		{
+			EnhancedInput->BindAction(FinesseModAction, ETriggerEvent::Started, this, &AKicksTeamPlayerController::HandleFinesseModStarted);
+			EnhancedInput->BindAction(FinesseModAction, ETriggerEvent::Completed, this, &AKicksTeamPlayerController::HandleFinesseModCompleted);
+			EnhancedInput->BindAction(FinesseModAction, ETriggerEvent::Canceled, this, &AKicksTeamPlayerController::HandleFinesseModCompleted);
+		}
+		if (ChipModAction)
+		{
+			EnhancedInput->BindAction(ChipModAction, ETriggerEvent::Started, this, &AKicksTeamPlayerController::HandleChipModStarted);
+			EnhancedInput->BindAction(ChipModAction, ETriggerEvent::Completed, this, &AKicksTeamPlayerController::HandleChipModCompleted);
+			EnhancedInput->BindAction(ChipModAction, ETriggerEvent::Canceled, this, &AKicksTeamPlayerController::HandleChipModCompleted);
+		}
+		if (CancelAction)
+		{
+			EnhancedInput->BindAction(CancelAction, ETriggerEvent::Started, this, &AKicksTeamPlayerController::HandleCancelAction);
+		}
 	}
 }
 
@@ -71,6 +112,7 @@ void AKicksTeamPlayerController::SetActiveAthlete(AKicksAthleteCharacter* NewAth
 	{
 		ActiveAthlete->SetSprintIntent(false);
 		ActiveAthlete->SetShieldIntent(false);
+		ActiveAthlete->CancelActionIntent();
 	}
 
 	ActiveAthlete = NewAthlete;
@@ -178,5 +220,87 @@ void AKicksTeamPlayerController::HandleShieldCompleted(const FInputActionValue& 
 	if (ActiveAthlete)
 	{
 		ActiveAthlete->SetShieldIntent(false);
+	}
+}
+
+void AKicksTeamPlayerController::HandlePassShortStarted(const FInputActionValue& Value)
+{
+	if (ActiveAthlete)
+	{
+		ActiveAthlete->BeginPassIntent(EKicksPassType::Short);
+	}
+}
+
+void AKicksTeamPlayerController::HandlePassThroughStarted(const FInputActionValue& Value)
+{
+	if (ActiveAthlete)
+	{
+		ActiveAthlete->BeginPassIntent(EKicksPassType::Through);
+	}
+}
+
+void AKicksTeamPlayerController::HandleCrossStarted(const FInputActionValue& Value)
+{
+	if (ActiveAthlete)
+	{
+		ActiveAthlete->BeginPassIntent(EKicksPassType::Cross);
+	}
+}
+
+void AKicksTeamPlayerController::HandlePassReleased(const FInputActionValue& Value)
+{
+	if (ActiveAthlete)
+	{
+		ActiveAthlete->ReleasePassIntent();
+	}
+}
+
+void AKicksTeamPlayerController::HandleShootStarted(const FInputActionValue& Value)
+{
+	if (!ActiveAthlete)
+	{
+		return;
+	}
+
+	const EKicksShotType ShotType = bFinesseModifierHeld
+		? EKicksShotType::Finesse
+		: (bChipModifierHeld ? EKicksShotType::Chip : EKicksShotType::Standard);
+
+	ActiveAthlete->BeginShotIntent(ShotType);
+}
+
+void AKicksTeamPlayerController::HandleShootReleased(const FInputActionValue& Value)
+{
+	if (ActiveAthlete)
+	{
+		ActiveAthlete->ReleaseShotIntent();
+	}
+}
+
+void AKicksTeamPlayerController::HandleFinesseModStarted(const FInputActionValue& Value)
+{
+	bFinesseModifierHeld = true;
+}
+
+void AKicksTeamPlayerController::HandleFinesseModCompleted(const FInputActionValue& Value)
+{
+	bFinesseModifierHeld = false;
+}
+
+void AKicksTeamPlayerController::HandleChipModStarted(const FInputActionValue& Value)
+{
+	bChipModifierHeld = true;
+}
+
+void AKicksTeamPlayerController::HandleChipModCompleted(const FInputActionValue& Value)
+{
+	bChipModifierHeld = false;
+}
+
+void AKicksTeamPlayerController::HandleCancelAction(const FInputActionValue& Value)
+{
+	if (ActiveAthlete)
+	{
+		ActiveAthlete->CancelActionIntent();
 	}
 }

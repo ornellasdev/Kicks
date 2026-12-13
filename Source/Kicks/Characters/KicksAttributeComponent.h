@@ -43,6 +43,30 @@ public:
 	float GetNormalizedStrength() const { return FKicksAthleteStats::NormalizeStat(Stats.Strength); }
 
 	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes")
+	float GetNormalizedShortPassing() const { return FKicksAthleteStats::NormalizeStat(Stats.ShortPassing); }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes")
+	float GetNormalizedLongPassing() const { return FKicksAthleteStats::NormalizeStat(Stats.LongPassing); }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes")
+	float GetNormalizedVisionCurve() const { return FKicksAthleteStats::NormalizeStat(Stats.VisionCurve); }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes")
+	float GetNormalizedFinishing() const { return FKicksAthleteStats::NormalizeStat(Stats.Finishing); }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes")
+	float GetNormalizedShotPower() const { return FKicksAthleteStats::NormalizeStat(Stats.ShotPower); }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes")
+	float GetNormalizedComposureLongShots() const { return FKicksAthleteStats::NormalizeStat(Stats.ComposureLongShots); }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes")
+	float GetWeakFootMultiplier() const
+	{
+		return FMath::Lerp(0.65f, 1.0f, FMath::Clamp(static_cast<float>(Stats.WeakFootStars - 1) / 4.0f, 0.0f, 1.0f));
+	}
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes")
 	bool HasPlayStyle(EKicksPlayStyle PlayStyle) const;
 
 protected:

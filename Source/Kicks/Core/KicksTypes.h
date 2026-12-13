@@ -32,6 +32,38 @@ enum class EKicksTacticPlan : uint8
 };
 
 UENUM(BlueprintType)
+enum class EKicksTeamSide : uint8
+{
+	None UMETA(DisplayName = "None"),
+	Home UMETA(DisplayName = "Home"),
+	Away UMETA(DisplayName = "Away")
+};
+
+UENUM(BlueprintType)
+enum class EKicksPassType : uint8
+{
+	Short   UMETA(DisplayName = "Short Pass"),
+	Through UMETA(DisplayName = "Through Ball"),
+	Cross   UMETA(DisplayName = "Cross / Lob")
+};
+
+UENUM(BlueprintType)
+enum class EKicksShotType : uint8
+{
+	Standard UMETA(DisplayName = "Standard Shot"),
+	Finesse  UMETA(DisplayName = "Finesse Shot"),
+	Chip     UMETA(DisplayName = "Chip Shot")
+};
+
+UENUM(BlueprintType)
+enum class EKicksShotState : uint8
+{
+	Idle     UMETA(DisplayName = "Idle"),
+	Charging UMETA(DisplayName = "Charging"),
+	WindUp   UMETA(DisplayName = "WindUp")
+};
+
+UENUM(BlueprintType)
 enum class EKicksTimingResult : uint8
 {
 	None         UMETA(DisplayName = "None (Standard Shot)"),
@@ -162,6 +194,39 @@ struct KICKS_API FKicksAthleteStats
 	{
 		return FMath::Clamp(static_cast<float>(StatValue - 40) / 59.0f, 0.0f, 1.0f);
 	}
+};
+
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksPassRequest
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Passing")
+	FVector AimDirection = FVector::ForwardVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Passing", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float Power01 = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Passing")
+	EKicksPassType PassType = EKicksPassType::Short;
+};
+
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksShotRequest
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Shooting")
+	FVector AimDirection = FVector::ForwardVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Shooting", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float Power01 = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Shooting")
+	EKicksShotType ShotType = EKicksShotType::Standard;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Shooting")
+	EKicksTimingResult TimingResult = EKicksTimingResult::None;
 };
 
 /**

@@ -45,6 +45,27 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Input")
 	TObjectPtr<UInputAction> ShieldAction;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Input")
+	TObjectPtr<UInputAction> PassShortAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Input")
+	TObjectPtr<UInputAction> PassThroughAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Input")
+	TObjectPtr<UInputAction> CrossAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Input")
+	TObjectPtr<UInputAction> ShootAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Input")
+	TObjectPtr<UInputAction> FinesseModAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Input")
+	TObjectPtr<UInputAction> ChipModAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Input")
+	TObjectPtr<UInputAction> CancelAction;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Camera")
 	TSubclassOf<AKicksCameraRig> CameraRigClass;
 
@@ -61,6 +82,20 @@ private:
 	void HandleSprintCompleted(const FInputActionValue& Value);
 	void HandleShieldStarted(const FInputActionValue& Value);
 	void HandleShieldCompleted(const FInputActionValue& Value);
+	void HandlePassShortStarted(const FInputActionValue& Value);
+	void HandlePassThroughStarted(const FInputActionValue& Value);
+	void HandleCrossStarted(const FInputActionValue& Value);
+	void HandlePassReleased(const FInputActionValue& Value);
+	void HandleShootStarted(const FInputActionValue& Value);
+	void HandleShootReleased(const FInputActionValue& Value);
+	void HandleFinesseModStarted(const FInputActionValue& Value);
+	void HandleFinesseModCompleted(const FInputActionValue& Value);
+	void HandleChipModStarted(const FInputActionValue& Value);
+	void HandleChipModCompleted(const FInputActionValue& Value);
+	void HandleCancelAction(const FInputActionValue& Value);
 	void InitializeCameraRig();
 	void RefreshCameraTargets();
+
+	bool bFinesseModifierHeld = false;
+	bool bChipModifierHeld = false;
 };

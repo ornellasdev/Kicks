@@ -46,4 +46,5 @@
 - [x] Repositório base configurado com `.gitignore` (UE5) e `.gitattributes` (Git LFS)
 - [x] **v0.1 (Base C++)** — Projeto UE5 C++, atleta jogável, stamina dupla, atributos e câmera competitiva
 - [x] **v0.2 (Base C++)** — Física independente da bola (`AKicksBall` + efeito Magnus), domínio estável em Sprint, condução (`LS`) e proteção (`L2/LT`)
-- [ ] **v0.3** — Passes semi-assistidos e finalizações com barra de força e janela de Timing (3 zonas)
+- [x] **v0.3 (Base C++)** — Passes semi-assistidos (`UKicksPassingComponent`) e finalizações com Timing de 3 zonas (`UKicksShootingComponent`: padrão, colocado `R1+○`, cavadinha `L1+○`)
+- [ ] **v0.4** — Dribles (`RS`: 12 skill moves com anti-spam) e defesa 100% manual (`UKicksDefendingComponent`)

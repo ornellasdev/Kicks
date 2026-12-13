@@ -1,12 +1,15 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Core/KicksTypes.h"
 #include "GameFramework/Character.h"
 #include "KicksAthleteCharacter.generated.h"
 
 class UKicksAttributeComponent;
 class UKicksBallControlComponent;
 class UKicksMovementComponent;
+class UKicksPassingComponent;
+class UKicksShootingComponent;
 class UKicksStaminaComponent;
 
 /**
@@ -22,6 +25,8 @@ class KICKS_API AKicksAthleteCharacter : public ACharacter
 public:
 	explicit AKicksAthleteCharacter(const FObjectInitializer& ObjectInitializer);
 
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Input")
 	void ApplyMoveIntent(const FVector2D& WorldMoveDirection);
 
@@ -30,6 +35,21 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Input")
 	void SetShieldIntent(bool bWantsShield);
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Input")
+	void BeginPassIntent(EKicksPassType PassType);
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Input")
+	void ReleasePassIntent();
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Input")
+	void BeginShotIntent(EKicksShotType ShotType);
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Input")
+	void ReleaseShotIntent();
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Input")
+	void CancelActionIntent();
 
 	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
 	UKicksMovementComponent* GetKicksMovement() const;
@@ -44,6 +64,18 @@ public:
 	UKicksBallControlComponent* GetBallControlComponent() const { return BallControlComponent; }
 
 	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
+	UKicksPassingComponent* GetPassingComponent() const { return PassingComponent; }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
+	UKicksShootingComponent* GetShootingComponent() const { return ShootingComponent; }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
+	EKicksTeamSide GetTeamSide() const { return TeamSide; }
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete")
+	void SetTeamSide(EKicksTeamSide NewTeamSide);
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
 	FVector GetLastMoveIntentWorld() const { return LastMoveIntentWorld; }
 
 	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
@@ -53,6 +85,9 @@ public:
 	bool IsShielding() const;
 
 protected:
+	UPROPERTY(EditAnywhere, Replicated, BlueprintReadOnly, Category = "Kicks|Athlete")
+	EKicksTeamSide TeamSide = EKicksTeamSide::Home;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Kicks|Components")
 	TObjectPtr<UKicksAttributeComponent> AttributeComponent;
 
@@ -61,6 +96,12 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Kicks|Components")
 	TObjectPtr<UKicksBallControlComponent> BallControlComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Kicks|Components")
+	TObjectPtr<UKicksPassingComponent> PassingComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Kicks|Components")
+	TObjectPtr<UKicksShootingComponent> ShootingComponent;
 
 private:
 	FVector LastMoveIntentWorld = FVector::ZeroVector;

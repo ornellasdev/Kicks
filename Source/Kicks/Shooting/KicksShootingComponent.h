@@ -1,0 +1,137 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "Core/KicksTypes.h"
+#include "KicksShootingComponent.generated.h"
+
+class AKicksAthleteCharacter;
+class AKicksBall;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnKicksShotChargeChanged, float, Power01, bool, bIsCharging);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnKicksShotExecuted, EKicksShotType, ShotType, EKicksTimingResult, TimingResult, float, FinalPower01);
+
+/**
+ * Sistema de finalização do KICKS:
+ * direção + barra de força + postura corporal + tipos (Standard, Finesse R1+O, Chip L1+O)
+ * + mecânica opcional de Timing de 3 zonas no segundo toque (Verde Neon / Amarelo / Vermelho).
+ */
+UCLASS(ClassGroup = (Kicks), meta = (BlueprintSpawnableComponent))
+class KICKS_API UKicksShootingComponent : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UKicksShootingComponent();
+
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+
+	/** Inicia carga se Idle, ou avalia o 2º toque de Timing se já estiver em WindUp. */
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Shooting")
+	void BeginShotCharge(EKicksShotType ShotType);
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Shooting")
+	void ReleaseShotCharge();
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Shooting")
+	void CancelShot();
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Shooting")
+	EKicksShotState GetShotState() const { return ShotState; }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Shooting")
+	float GetCurrentShotPower() const { return CurrentPower01; }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Shooting")
+	bool IsChargingOrWindingUp() const { return ShotState != EKicksShotState::Idle; }
+
+	UPROPERTY(BlueprintAssignable, Category = "Kicks|Shooting")
+	FOnKicksShotChargeChanged OnShotChargeChanged;
+
+	UPROPERTY(BlueprintAssignable, Category = "Kicks|Shooting")
+	FOnKicksShotExecuted OnShotExecuted;
+
+protected:
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Config")
+	float ChargeRatePerSecond = 1.35f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Config")
+	float ShotWindUpDurationSec = 0.22f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Config")
+	float MinCancelWindowRemainingSec = 0.06f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Config")
+	float StrikeRadiusCm = 145.0f;
+
+	// Janela de Timing (3 zonas centradas no instante do impacto: WindUpRemaining == 0)
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Timing")
+	float PerfectTimingHalfWindowSec = 0.055f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Timing")
+	float ColdBloodedPerfectHalfWindowSec = 0.065f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Timing")
+	float OkTimingHalfWindowSec = 0.115f;
+
+	// Perfis de velocidade e elevação
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Profiles")
+	float StandardMinSpeed = 1800.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Profiles")
+	float StandardMaxSpeed = 3200.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Profiles")
+	float StandardMinLoftZ = 160.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Profiles")
+	float StandardMaxLoftZ = 540.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Profiles")
+	float FinesseMinSpeed = 1550.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Profiles")
+	float FinesseMaxSpeed = 2650.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Profiles")
+	float FinesseMinLoftZ = 220.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Profiles")
+	float FinesseMaxLoftZ = 560.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Profiles")
+	float FinesseMinSpinRad = 18.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Profiles")
+	float FinesseMaxSpinRad = 32.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Profiles")
+	float ChipMinSpeed = 950.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Profiles")
+	float ChipMaxSpeed = 1650.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Profiles")
+	float ChipMinLoftZ = 620.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Profiles")
+	float ChipMaxLoftZ = 1020.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Profiles")
+	float ChipBackspinRad = 22.0f;
+
+private:
+	EKicksShotState ShotState = EKicksShotState::Idle;
+	EKicksShotType PendingShotType = EKicksShotType::Standard;
+	EKicksTimingResult PendingTimingResult = EKicksTimingResult::None;
+
+	float CurrentPower01 = 0.0f;
+	float LockedPower01 = 0.0f;
+	float WindUpRemaining = 0.0f;
+	bool bTimingAttempted = false;
+	FVector LockedAimDirection = FVector::ForwardVector;
+
+	void EvaluateSecondTapTiming();
+	void ExecuteShot(const FKicksShotRequest& Request);
+	AKicksBall* ResolveMatchBall() const;
+};
