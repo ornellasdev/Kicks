@@ -190,6 +190,7 @@ void UKicksPassingComponent::ExecutePass(const FKicksPassRequest& Request)
 
 	const FVector LaunchVelocity = (FinalDir * HorizontalSpeed) + FVector(0.0f, 0.0f, LoftSpeedZ);
 	MatchBall->ApplyKickImpulse(LaunchVelocity, SpinRad, Athlete, 0.22f, true);
+	Multicast_OnPassExecuted(Request.PassType, Request.Power01);
 
 	if (const UWorld* World = GetWorld())
 	{
@@ -292,4 +293,9 @@ FVector UKicksPassingComponent::FindSemiAssistedDirection(
 
 	const FVector TargetDir = FVector(BestTargetPoint.X - PasserLoc.X, BestTargetPoint.Y - PasserLoc.Y, 0.0f).GetSafeNormal();
 	return FMath::Lerp(ManualAimDir, TargetDir, SemiAssistBlendWeight).GetSafeNormal2D();
+}
+
+void UKicksPassingComponent::Multicast_OnPassExecuted_Implementation(EKicksPassType PassType, float Power01)
+{
+	OnPassExecuted.Broadcast(PassType, Power01);
 }

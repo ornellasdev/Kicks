@@ -219,17 +219,17 @@ void UKicksShootingComponent::ExecuteShot(const FKicksShotRequest& Request)
 	switch (Request.TimingResult)
 	{
 	case EKicksTimingResult::GreenPerfect:
-		TimingSpeedMult = 1.15f;
-		TimingSpinMult = 1.25f;
-		TimingErrorMult = 0.25f;
+		TimingSpeedMult = GreenSpeedMult;
+		TimingSpinMult = GreenSpinMult;
+		TimingErrorMult = GreenAimErrorMult;
 		break;
 	case EKicksTimingResult::YellowOk:
-		TimingSpeedMult = 1.03f;
-		TimingErrorMult = 0.85f;
+		TimingSpeedMult = YellowSpeedMult;
+		TimingErrorMult = YellowAimErrorMult;
 		break;
 	case EKicksTimingResult::RedMistimed:
-		TimingSpeedMult = 0.72f;
-		TimingErrorMult = 2.60f;
+		TimingSpeedMult = RedSpeedMult;
+		TimingErrorMult = RedAimErrorMult;
 		break;
 	case EKicksTimingResult::None:
 	default:
@@ -237,7 +237,7 @@ void UKicksShootingComponent::ExecuteShot(const FKicksShotRequest& Request)
 	}
 
 	const float AccuracySkill = FMath::Lerp(FinishingNorm, ComposureNorm, 0.35f);
-	float MaxErrorDeg = FMath::Lerp(8.5f, 1.8f, AccuracySkill)
+	float MaxErrorDeg = FMath::Lerp(MaxAimErrorDegWorstFinisher, MaxAimErrorDegBestFinisher, AccuracySkill)
 		* FMath::Lerp(1.70f, 0.75f, PostureAlignment)
 		* FMath::Lerp(1.30f, 0.90f, WeakFootMult)
 		* TimingErrorMult;

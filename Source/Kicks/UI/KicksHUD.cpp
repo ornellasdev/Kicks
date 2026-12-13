@@ -18,6 +18,8 @@
 #include "Movement/KicksStaminaComponent.h"
 #include "Passing/KicksPassingComponent.h"
 #include "Shooting/KicksShootingComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
 #include "UI/KicksBrandTheme.h"
 
 static TAutoConsoleVariable<int32> CVarKicksDebug(
@@ -38,6 +40,7 @@ namespace KicksHUDColors
 
 AKicksHUD::AKicksHUD()
 {
+	GoalSound = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Audio/S_KicksGoal.S_KicksGoal")));
 }
 
 void AKicksHUD::BeginPlay()
@@ -82,6 +85,19 @@ void AKicksHUD::DrawHUD()
 	const bool bIsTraining = (TrainingGM != nullptr);
 
 	RefreshDelegateBindings(ActiveAthlete);
+
+	if (KicksGS)
+	{
+		const int32 TotalGoals = KicksGS->GetHomeScore() + KicksGS->GetAwayScore();
+		if (LastKnownTotalGoals >= 0 && TotalGoals > LastKnownTotalGoals)
+		{
+			if (USoundBase* Sound = GoalSound.LoadSynchronous())
+			{
+				UGameplayStatics::PlaySound2D(this, Sound);
+			}
+		}
+		LastKnownTotalGoals = TotalGoals;
+	}
 
 	if (KicksGS)
 	{

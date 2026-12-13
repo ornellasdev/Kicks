@@ -93,6 +93,35 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Timing")
 	float OkTimingHalfWindowSec = 0.115f;
 
+	// Efeito de cada zona de Timing sobre o chute (velocidade, spin e erro de mira)
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Timing")
+	float GreenSpeedMult = 1.15f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Timing")
+	float GreenSpinMult = 1.25f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Timing")
+	float GreenAimErrorMult = 0.25f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Timing")
+	float YellowSpeedMult = 1.03f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Timing")
+	float YellowAimErrorMult = 0.85f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Timing")
+	float RedSpeedMult = 0.72f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Timing")
+	float RedAimErrorMult = 2.60f;
+
+	// Erro máximo de mira (graus) para o pior e o melhor finalizador, antes de postura/pé fraco/Timing
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Accuracy")
+	float MaxAimErrorDegWorstFinisher = 8.5f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Accuracy")
+	float MaxAimErrorDegBestFinisher = 1.8f;
+
 	// Perfis de velocidade e elevação
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Profiles")
 	float StandardMinSpeed = 1800.0f;

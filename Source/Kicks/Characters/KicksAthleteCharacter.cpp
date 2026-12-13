@@ -7,6 +7,12 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInterface.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
 #include "Core/KicksGameState.h"
 #include "Defending/KicksDefendingComponent.h"
 #include "Dribbling/KicksDribblingComponent.h"
@@ -48,12 +54,121 @@ AKicksAthleteCharacter::AKicksAthleteCharacter(const FObjectInitializer& ObjectI
 
 	HomeKitMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(TEXT("/Game/Materials/M_KicksKitHome.M_KicksKitHome")));
 	AwayKitMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(TEXT("/Game/Materials/M_KicksKitAway.M_KicksKitAway")));
+
+	FallbackBodyMesh = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple")));
+	FallbackBodyAnimClass = TSoftClassPtr<UAnimInstance>(FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C")));
+
+	ShotSound = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Audio/S_KicksShot.S_KicksShot")));
+	PerfectTimingShotSound = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Audio/S_KicksShotPerfect.S_KicksShotPerfect")));
+	PassSound = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Audio/S_KicksPass.S_KicksPass")));
+	GoalkeeperSaveSound = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Audio/S_KicksSave.S_KicksSave")));
+	TackleSound = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Audio/S_KicksTackle.S_KicksTackle")));
 }
 
 void AKicksAthleteCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	ApplyFallbackAnimatedBody();
 	ApplyTeamKitVisuals();
+	BindActionFeedback();
+}
+
+void AKicksAthleteCharacter::ApplyFallbackAnimatedBody()
+{
+	USkeletalMeshComponent* MeshComp = GetMesh();
+	if (!MeshComp || MeshComp->GetSkeletalMeshAsset())
+	{
+		return; // o Blueprint já define um corpo próprio
+	}
+
+	USkeletalMesh* BodyMesh = FallbackBodyMesh.LoadSynchronous();
+	if (!BodyMesh)
+	{
+		return; // manequim não importado: mantém o greybox
+	}
+
+	MeshComp->SetSkeletalMeshAsset(BodyMesh);
+	MeshComp->SetRelativeLocationAndRotation(FVector(0.0f, 0.0f, -90.0f), FRotator(0.0f, -90.0f, 0.0f));
+	if (UClass* AnimClass = FallbackBodyAnimClass.LoadSynchronous())
+	{
+		MeshComp->SetAnimInstanceClass(AnimClass);
+	}
+
+	if (bHideGreyboxWhenAnimated)
+	{
+		TArray<UStaticMeshComponent*> MeshComponents;
+		GetComponents<UStaticMeshComponent>(MeshComponents);
+		for (UStaticMeshComponent* Greybox : MeshComponents)
+		{
+			if (Greybox && Greybox->GetAttachParent() == GetCapsuleComponent())
+			{
+				Greybox->SetHiddenInGame(true);
+			}
+		}
+	}
+}
+
+void AKicksAthleteCharacter::BindActionFeedback()
+{
+	if (ShootingComponent)
+	{
+		ShootingComponent->OnShotExecuted.AddUniqueDynamic(this, &AKicksAthleteCharacter::HandleShotExecutedFeedback);
+	}
+	if (PassingComponent)
+	{
+		PassingComponent->OnPassExecuted.AddUniqueDynamic(this, &AKicksAthleteCharacter::HandlePassExecutedFeedback);
+	}
+	if (DefendingComponent)
+	{
+		DefendingComponent->OnTackleExecuted.AddUniqueDynamic(this, &AKicksAthleteCharacter::HandleTackleExecutedFeedback);
+	}
+	if (DribblingComponent)
+	{
+		DribblingComponent->OnSkillMoveExecuted.AddUniqueDynamic(this, &AKicksAthleteCharacter::HandleSkillMoveExecutedFeedback);
+	}
+	if (GoalkeeperComponent)
+	{
+		GoalkeeperComponent->OnGoalkeeperSave.AddUniqueDynamic(this, &AKicksAthleteCharacter::HandleGoalkeeperSaveFeedback);
+	}
+}
+
+void AKicksAthleteCharacter::PlayActionFeedback(UAnimMontage* Montage, const TSoftObjectPtr<USoundBase>& Sound, float VolumeMultiplier)
+{
+	if (Montage && GetMesh() && GetMesh()->GetAnimInstance())
+	{
+		PlayAnimMontage(Montage);
+	}
+
+	if (USoundBase* SoundAsset = Sound.LoadSynchronous())
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, SoundAsset, GetActorLocation(), FMath::Clamp(VolumeMultiplier, 0.1f, 2.0f));
+	}
+}
+
+void AKicksAthleteCharacter::HandleShotExecutedFeedback(EKicksShotType ShotType, EKicksTimingResult TimingResult, float FinalPower01)
+{
+	const bool bPerfect = (TimingResult == EKicksTimingResult::GreenPerfect) && !PerfectTimingShotSound.IsNull();
+	PlayActionFeedback(ShotMontage, bPerfect ? PerfectTimingShotSound : ShotSound, FMath::Lerp(0.7f, 1.2f, FinalPower01));
+}
+
+void AKicksAthleteCharacter::HandlePassExecutedFeedback(EKicksPassType PassType, float Power01)
+{
+	PlayActionFeedback(PassMontage, PassSound, FMath::Lerp(0.6f, 1.0f, Power01));
+}
+
+void AKicksAthleteCharacter::HandleTackleExecutedFeedback(EKicksTackleType TackleType, bool bWonBall)
+{
+	PlayActionFeedback(TackleMontage, TackleSound);
+}
+
+void AKicksAthleteCharacter::HandleSkillMoveExecutedFeedback(EKicksSkillMoveType SkillMove, bool bSpamPenalized)
+{
+	PlayActionFeedback(SkillMoveMontage, TSoftObjectPtr<USoundBase>());
+}
+
+void AKicksAthleteCharacter::HandleGoalkeeperSaveFeedback(EKicksSaveResult SaveResult, float IncomingBallSpeed)
+{
+	PlayActionFeedback(GoalkeeperSaveMontage, GoalkeeperSaveSound);
 }
 
 void AKicksAthleteCharacter::OnRep_TeamSide()
@@ -71,6 +186,18 @@ void AKicksAthleteCharacter::ApplyTeamKitVisuals()
 	}
 
 	UMaterialInterface* DesiredMat = (TeamSide == EKicksTeamSide::Away) ? AwayMat : HomeMat;
+
+	// Corpo animado: o uniforme é a cor do time aplicada à malha inteira (roxo = casa, carbono = visitante).
+	if (USkeletalMeshComponent* BodyMesh = GetMesh())
+	{
+		if (BodyMesh->GetSkeletalMeshAsset())
+		{
+			for (int32 SlotIndex = 0; SlotIndex < BodyMesh->GetNumMaterials(); ++SlotIndex)
+			{
+				BodyMesh->SetMaterial(SlotIndex, DesiredMat);
+			}
+		}
+	}
 
 	TArray<UStaticMeshComponent*> MeshComponents;
 	GetComponents<UStaticMeshComponent>(MeshComponents);

@@ -97,6 +97,22 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Goalkeeper|Timing")
 	float HoldingBallDurationSec = 1.2f;
 
+	/** Ao fim da posse, o goleiro repõe a bola rolando (em vez de deixá-la parada nos pés). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Goalkeeper|Distribution")
+	bool bDistributeAfterHolding = true;
+
+	/** Velocidade horizontal da reposição com a mão (cm/s). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Goalkeeper|Distribution")
+	float DistributionSpeedCmPerSec = 1500.0f;
+
+	/** Componente vertical da reposição (cm/s): baixo = rolada, alto = arremesso. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Goalkeeper|Distribution")
+	float DistributionLoftZ = 90.0f;
+
+	/** Distância máxima para mirar num companheiro; acima disso, repõe para o meio-campo. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Goalkeeper|Distribution")
+	float DistributionMaxTargetDistanceCm = 3500.0f;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Goalkeeper|Movement")
 	float ManualMoveSpeedMin = 380.0f;
 
@@ -135,6 +151,7 @@ private:
 	void UpdateAIPositioning(AKicksAthleteCharacter* GK, const AKicksBall* Ball, const FVector& GoalCenter, float DeltaTime);
 	void EvaluateIncomingShot(AKicksAthleteCharacter* GK, const AKicksBall* Ball, const FVector& GoalCenter, float DeltaTime);
 	bool TryExecuteSave(AKicksAthleteCharacter* GK, AKicksBall* Ball, const FVector& GoalCenter, float EffectiveRadius);
+	void DistributeBall(AKicksAthleteCharacter* GK, AKicksBall* Ball, const FVector& GoalCenter);
 
 	UFUNCTION(NetMulticast, Reliable)
 	void Multicast_OnGoalkeeperSave(EKicksSaveResult SaveResult, float IncomingBallSpeed);

@@ -5,6 +5,8 @@
 #include "Characters/KicksAttributeComponent.h"
 #include "Core/KicksGameState.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Kicks.h"
 #include "Net/UnrealNetwork.h"
 
 UKicksGoalkeeperComponent::UKicksGoalkeeperComponent()
@@ -92,6 +94,10 @@ void UKicksGoalkeeperComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 		{
 			GKState = EKicksGoalkeeperState::Positioning;
 			StateTimerRemaining = 0.0f;
+			if (bDistributeAfterHolding)
+			{
+				DistributeBall(GK, MatchBall, GoalCenter);
+			}
 		}
 		return;
 	}
@@ -434,4 +440,60 @@ bool UKicksGoalkeeperComponent::TryExecuteSave(
 void UKicksGoalkeeperComponent::Multicast_OnGoalkeeperSave_Implementation(EKicksSaveResult SaveResult, float IncomingBallSpeed)
 {
 	OnGoalkeeperSave.Broadcast(SaveResult, IncomingBallSpeed);
+}
+
+void UKicksGoalkeeperComponent::DistributeBall(AKicksAthleteCharacter* GK, AKicksBall* Ball, const FVector& GoalCenter)
+{
+	if (!GK || !Ball || !GK->HasAuthority())
+	{
+		return;
+	}
+
+	const FVector GKLoc = GK->GetActorLocation();
+	const float InfieldSign = GetInfieldSign(GoalCenter);
+
+	// Companheiro livre mais próximo à frente do goleiro; senão, repõe na direção do meio-campo.
+	const AKicksAthleteCharacter* BestTarget = nullptr;
+	float BestDist = DistributionMaxTargetDistanceCm;
+	for (TActorIterator<AKicksAthleteCharacter> It(GetWorld()); It; ++It)
+	{
+		const AKicksAthleteCharacter* Candidate = *It;
+		if (!Candidate || Candidate == GK || Candidate->IsSentOff() || Candidate->GetTeamSide() != GK->GetTeamSide())
+		{
+			continue;
+		}
+
+		const FVector ToCandidate = Candidate->GetActorLocation() - GKLoc;
+		if ((ToCandidate.X * InfieldSign) < 300.0f)
+		{
+			continue; // só para frente
+		}
+
+		const float Dist = ToCandidate.Size2D();
+		if (Dist < BestDist)
+		{
+			BestDist = Dist;
+			BestTarget = Candidate;
+		}
+	}
+
+	FVector Dir;
+	if (BestTarget)
+	{
+		Dir = (BestTarget->GetActorLocation() - GKLoc).GetSafeNormal2D();
+	}
+	else
+	{
+		const float LateralY = FMath::Clamp(GKLoc.Y, -1200.0f, 1200.0f) + FMath::FRandRange(-600.0f, 600.0f);
+		Dir = FVector(InfieldSign * 2000.0f, LateralY - GKLoc.Y, 0.0f).GetSafeNormal2D();
+	}
+
+	// Leva a bola um pouco à frente para não colidir com a cápsula do goleiro.
+	const FVector ReleaseLoc = GKLoc + Dir * 70.0f;
+	Ball->ReleaseControl(GK);
+	Ball->SetActorLocation(FVector(ReleaseLoc.X, ReleaseLoc.Y, KicksPitchConstants::BallRadiusCm + 2.0f), false, nullptr, ETeleportType::TeleportPhysics);
+	Ball->ApplyKickImpulse((Dir * DistributionSpeedCmPerSec) + FVector(0.0f, 0.0f, DistributionLoftZ), FVector::ZeroVector, GK, 0.35f, true);
+	GK->SetActorRotation(FRotator(0.0f, Dir.Rotation().Yaw, 0.0f));
+
+	UE_LOG(LogKicks, Log, TEXT("Goleiro: reposição %s"), BestTarget ? *FString::Printf(TEXT("para %s"), *BestTarget->GetAthleteDisplayName()) : TEXT("para o meio-campo"));
 }

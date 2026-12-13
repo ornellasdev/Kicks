@@ -9,6 +9,7 @@ class AKicksAthleteCharacter;
 class AKicksBall;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnKicksPassChargeChanged, float, Power01, bool, bIsCharging);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnKicksPassExecuted, EKicksPassType, PassType, float, Power01);
 
 /**
  * Sistema de passes semi-assistidos do KICKS:
@@ -42,6 +43,10 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Kicks|Passing")
 	FOnKicksPassChargeChanged OnPassChargeChanged;
+
+	/** Disparado em todas as máquinas quando a bola sai do pé (animação e som). */
+	UPROPERTY(BlueprintAssignable, Category = "Kicks|Passing")
+	FOnKicksPassExecuted OnPassExecuted;
 
 protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Passing|Config")
@@ -95,6 +100,9 @@ private:
 	EKicksPassType PendingPassType = EKicksPassType::Short;
 
 	void ExecutePass(const FKicksPassRequest& Request);
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_OnPassExecuted(EKicksPassType PassType, float Power01);
 	AKicksBall* ResolveMatchBall() const;
 	FVector FindSemiAssistedDirection(
 		const AKicksAthleteCharacter* Passer,
