@@ -1,0 +1,397 @@
+#include "Networking/KicksPlayFabSubsystem.h"
+#include "Characters/KicksAthleteGenerator.h"
+#include "Core/KicksGameInstance.h"
+#include "Dom/JsonObject.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "HttpModule.h"
+#include "Interfaces/IHttpRequest.h"
+#include "Interfaces/IHttpResponse.h"
+#include "Kicks.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
+
+void UKicksPlayFabSubsystem::LoginWithCustomId(const FString& CustomId)
+{
+	if (PlayFabTitleId.IsEmpty())
+	{
+		UE_LOG(LogKicks, Warning, TEXT("PlayFabTitleId nao configurado em DefaultGame.ini — iniciando sessao local de desenvolvimento."));
+		bIsLoggedIn = true;
+		CachedProfile = FKicksPlayerProfile();
+		CachedProfile.PlayFabId = FString::Printf(TEXT("DEV_%s"), CustomId.IsEmpty() ? TEXT("LOCAL") : *CustomId);
+		CachedProfile.DisplayName = CustomId.IsEmpty() ? TEXT("KicksDevPlayer") : CustomId;
+		CachedProfile.BalanceKP = 1500;
+		CachedProfile.BalanceKC = 0;
+		CachedProfile.MMR = 1200;
+
+		if (UKicksGameInstance* KicksGI = Cast<UKicksGameInstance>(GetGameInstance()))
+		{
+			KicksGI->SetCachedProfile(CachedProfile);
+		}
+
+		OnLoginCompleted.Broadcast(true, CachedProfile, FString());
+		OnProfileUpdated.Broadcast(CachedProfile);
+		return;
+	}
+
+	const TSharedPtr<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("TitleId"), PlayFabTitleId);
+	Body->SetStringField(TEXT("CustomId"), CustomId);
+	Body->SetBoolField(TEXT("CreateAccount"), true);
+
+	const FString Url = FString::Printf(TEXT("https://%s.playfabapi.com/Client/LoginWithCustomID"), *PlayFabTitleId);
+	TWeakObjectPtr<UKicksPlayFabSubsystem> WeakThis(this);
+
+	SendJsonPost(Url, Body, FString(), FString(), [WeakThis, CustomId](bool bOk, const TSharedPtr<FJsonObject>& Json, const FString& ErrorMsg)
+	{
+		UKicksPlayFabSubsystem* Self = WeakThis.Get();
+		if (!Self)
+		{
+			return;
+		}
+
+		if (!bOk || !Json.IsValid())
+		{
+			Self->bIsLoggedIn = false;
+			Self->OnLoginCompleted.Broadcast(false, FKicksPlayerProfile(), ErrorMsg);
+			return;
+		}
+
+		const TSharedPtr<FJsonObject>* DataObj = nullptr;
+		if (Json->TryGetObjectField(TEXT("data"), DataObj) && DataObj && (*DataObj).IsValid())
+		{
+			(*DataObj)->TryGetStringField(TEXT("SessionTicket"), Self->ClientSessionTicket);
+			(*DataObj)->TryGetStringField(TEXT("PlayFabId"), Self->CachedProfile.PlayFabId);
+
+			const TSharedPtr<FJsonObject>* EntityTokenObj = nullptr;
+			if ((*DataObj)->TryGetObjectField(TEXT("EntityToken"), EntityTokenObj) && EntityTokenObj && (*EntityTokenObj).IsValid())
+			{
+				(*EntityTokenObj)->TryGetStringField(TEXT("EntityToken"), Self->EntityToken);
+			}
+		}
+
+		Self->bIsLoggedIn = !Self->CachedProfile.PlayFabId.IsEmpty();
+		if (Self->CachedProfile.DisplayName.IsEmpty())
+		{
+			Self->CachedProfile.DisplayName = CustomId;
+		}
+
+		if (UKicksGameInstance* KicksGI = Cast<UKicksGameInstance>(Self->GetGameInstance()))
+		{
+			KicksGI->SetCachedProfile(Self->CachedProfile);
+		}
+
+		Self->OnLoginCompleted.Broadcast(Self->bIsLoggedIn, Self->CachedProfile, Self->bIsLoggedIn ? FString() : TEXT("PlayFabId ausente na resposta."));
+		if (Self->bIsLoggedIn)
+		{
+			Self->OnProfileUpdated.Broadcast(Self->CachedProfile);
+		}
+	});
+}
+
+void UKicksPlayFabSubsystem::RequestRecruitProceduralAthlete(const FString& PackOrSourceId)
+{
+	if (PlayFabTitleId.IsEmpty())
+	{
+		const int32 Seed = FMath::Rand();
+		const EKicksFieldRole PreviewRole = static_cast<EKicksFieldRole>(FMath::RandRange(1, 9));
+		FKicksProceduralAthleteRecord Preview = UKicksAthleteGenerator::GenerateLocalPreviewAthlete(PreviewRole, Seed);
+		Preview.OwnerPlayFabId = CachedProfile.PlayFabId;
+		OnAthleteRecruited.Broadcast(true, Preview, FString());
+		return;
+	}
+
+	const TSharedPtr<FJsonObject> Params = MakeShared<FJsonObject>();
+	Params->SetStringField(TEXT("packOrSourceId"), PackOrSourceId);
+	Params->SetStringField(TEXT("playFabId"), CachedProfile.PlayFabId);
+
+	TWeakObjectPtr<UKicksPlayFabSubsystem> WeakThis(this);
+	ExecutePlayFabCloudFunction(TEXT("RecruitUniqueAthlete"), Params, [WeakThis](bool bOk, const TSharedPtr<FJsonObject>& ResultJson, const FString& ErrorMsg)
+	{
+		UKicksPlayFabSubsystem* Self = WeakThis.Get();
+		if (!Self)
+		{
+			return;
+		}
+
+		if (!bOk || !ResultJson.IsValid())
+		{
+			Self->OnAthleteRecruited.Broadcast(false, FKicksProceduralAthleteRecord(), ErrorMsg);
+			return;
+		}
+
+		FKicksProceduralAthleteRecord Record;
+		ResultJson->TryGetStringField(TEXT("athleteUuid"), Record.AthleteUuid);
+		ResultJson->TryGetStringField(TEXT("dnaHash"), Record.DnaHash);
+		ResultJson->TryGetStringField(TEXT("ownerPlayFabId"), Record.OwnerPlayFabId);
+		ResultJson->TryGetStringField(TEXT("playFabItemId"), Record.PlayFabItemId);
+		ResultJson->TryGetStringField(TEXT("fullName"), Record.FullName);
+		ResultJson->TryGetStringField(TEXT("nationalityCode"), Record.NationalityCode);
+		ResultJson->TryGetNumberField(TEXT("capPointsUsed"), Record.CapPointsUsed);
+
+		Self->OnAthleteRecruited.Broadcast(true, Record, FString());
+	});
+}
+
+void UKicksPlayFabSubsystem::RequestRespecAthlete(
+	const FString& AthleteUuid,
+	bool bPayWithKC,
+	EKicksFieldRole PrimaryRole,
+	const FKicksAthleteStats& NewStats)
+{
+	FString CapFailureReason;
+	if (!UKicksAthleteGenerator::ValidateCompetitiveCap(NewStats, PrimaryRole, CapFailureReason))
+	{
+		OnMarketActionCompleted.Broadcast(false, TEXT("Respec"), CapFailureReason);
+		return;
+	}
+
+	if (PlayFabTitleId.IsEmpty())
+	{
+		OnMarketActionCompleted.Broadcast(true, TEXT("Respec"), TEXT("Build atualizada localmente (Cap validado)."));
+		return;
+	}
+
+	const TSharedPtr<FJsonObject> Params = MakeShared<FJsonObject>();
+	Params->SetStringField(TEXT("athleteUuid"), AthleteUuid);
+	Params->SetBoolField(TEXT("payWithKC"), bPayWithKC);
+	Params->SetNumberField(TEXT("capPointsUsed"), UKicksAthleteGenerator::CalculateOutfieldCapPointsUsed(NewStats));
+
+	TWeakObjectPtr<UKicksPlayFabSubsystem> WeakThis(this);
+	ExecutePlayFabCloudFunction(TEXT("RespecAthleteBuild"), Params, [WeakThis](bool bOk, const TSharedPtr<FJsonObject>& ResultJson, const FString& ErrorMsg)
+	{
+		if (UKicksPlayFabSubsystem* Self = WeakThis.Get())
+		{
+			Self->OnMarketActionCompleted.Broadcast(bOk, TEXT("Respec"), bOk ? TEXT("Respec concluido com sucesso.") : ErrorMsg);
+		}
+	});
+}
+
+void UKicksPlayFabSubsystem::RequestCreateMarketListing(const FString& AthleteUuid, int32 PriceKP)
+{
+	if (PriceKP <= 0 || AthleteUuid.IsEmpty())
+	{
+		OnMarketActionCompleted.Broadcast(false, TEXT("CreateListing"), TEXT("Parametros invalidos para listagem."));
+		return;
+	}
+
+	const TSharedPtr<FJsonObject> Params = MakeShared<FJsonObject>();
+	Params->SetStringField(TEXT("athleteUuid"), AthleteUuid);
+	Params->SetNumberField(TEXT("priceKP"), PriceKP);
+
+	TWeakObjectPtr<UKicksPlayFabSubsystem> WeakThis(this);
+	ExecutePlayFabCloudFunction(TEXT("CreateMarketListing"), Params, [WeakThis](bool bOk, const TSharedPtr<FJsonObject>& ResultJson, const FString& ErrorMsg)
+	{
+		if (UKicksPlayFabSubsystem* Self = WeakThis.Get())
+		{
+			Self->OnMarketActionCompleted.Broadcast(bOk, TEXT("CreateListing"), bOk ? TEXT("Atleta listado no Mercado.") : ErrorMsg);
+		}
+	});
+}
+
+void UKicksPlayFabSubsystem::RequestPurchaseMarketListing(const FString& ListingId)
+{
+	if (ListingId.IsEmpty())
+	{
+		OnMarketActionCompleted.Broadcast(false, TEXT("PurchaseListing"), TEXT("ListingId invalido."));
+		return;
+	}
+
+	const TSharedPtr<FJsonObject> Params = MakeShared<FJsonObject>();
+	Params->SetStringField(TEXT("listingId"), ListingId);
+	Params->SetStringField(TEXT("buyerPlayFabId"), CachedProfile.PlayFabId);
+
+	TWeakObjectPtr<UKicksPlayFabSubsystem> WeakThis(this);
+	ExecutePlayFabCloudFunction(TEXT("PurchaseMarketListing"), Params, [WeakThis](bool bOk, const TSharedPtr<FJsonObject>& ResultJson, const FString& ErrorMsg)
+	{
+		if (UKicksPlayFabSubsystem* Self = WeakThis.Get())
+		{
+			Self->OnMarketActionCompleted.Broadcast(bOk, TEXT("PurchaseListing"), bOk ? TEXT("Transferencia concluida no Cartorio e PlayFab.") : ErrorMsg);
+		}
+	});
+}
+
+void UKicksPlayFabSubsystem::StartRankedMatchmaking(const FString& Region)
+{
+	bIsSearchingMatch = true;
+	const FString Msg = FString::Printf(TEXT("Buscando partida Ranked 1v1 (%s | MMR %d)..."), *Region, CachedProfile.MMR);
+	OnMatchmakingStateChanged.Broadcast(true, Msg, FString());
+}
+
+void UKicksPlayFabSubsystem::CancelMatchmaking()
+{
+	if (!bIsSearchingMatch)
+	{
+		return;
+	}
+
+	bIsSearchingMatch = false;
+	OnMatchmakingStateChanged.Broadcast(false, TEXT("Busca cancelada."), FString());
+}
+
+void UKicksPlayFabSubsystem::CreateCustomMatchLobby(const FKicksCustomMatchSettings& Settings)
+{
+	FKicksCustomMatchSettings CreatedSettings = Settings;
+	if (CreatedSettings.LobbyCode.IsEmpty())
+	{
+		CreatedSettings.LobbyCode = FString::Printf(TEXT("KICKS-%04d"), FMath::RandRange(1000, 9999));
+	}
+
+	if (UKicksGameInstance* KicksGI = Cast<UKicksGameInstance>(GetGameInstance()))
+	{
+		KicksGI->SetActiveMatchType(EKicksMatchType::CustomMatch);
+		KicksGI->SetActiveCustomMatchSettings(CreatedSettings);
+	}
+
+	OnCustomMatchReady.Broadcast(true, CreatedSettings, TEXT("127.0.0.1:7777"));
+}
+
+void UKicksPlayFabSubsystem::JoinCustomMatchByCode(const FString& LobbyCode)
+{
+	if (LobbyCode.IsEmpty())
+	{
+		OnCustomMatchReady.Broadcast(false, FKicksCustomMatchSettings(), FString());
+		return;
+	}
+
+	FKicksCustomMatchSettings JoinedSettings;
+	JoinedSettings.LobbyCode = LobbyCode;
+
+	if (UKicksGameInstance* KicksGI = Cast<UKicksGameInstance>(GetGameInstance()))
+	{
+		KicksGI->SetActiveMatchType(EKicksMatchType::CustomMatch);
+		KicksGI->SetActiveCustomMatchSettings(JoinedSettings);
+	}
+
+	OnCustomMatchReady.Broadcast(true, JoinedSettings, TEXT("127.0.0.1:7777"));
+}
+
+void UKicksPlayFabSubsystem::ReportMatchResultFromServer(
+	const FString& HomePlayFabId,
+	const FString& AwayPlayFabId,
+	int32 HomeScore,
+	int32 AwayScore,
+	bool bWasAbandoned)
+{
+	const UWorld* World = GetWorld();
+	if (!World || World->GetNetMode() == NM_Client)
+	{
+		return;
+	}
+
+	if (PlayFabTitleId.IsEmpty() || AzureFunctionBaseUrl.IsEmpty())
+	{
+		UE_LOG(LogKicks, Log, TEXT("ReportMatchResultFromServer (local): %s (%d) vs %s (%d), Abandoned=%d"),
+			*HomePlayFabId, HomeScore, *AwayPlayFabId, AwayScore, bWasAbandoned ? 1 : 0);
+		return;
+	}
+
+	const TSharedPtr<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("homePlayFabId"), HomePlayFabId);
+	Body->SetStringField(TEXT("awayPlayFabId"), AwayPlayFabId);
+	Body->SetNumberField(TEXT("homeScore"), HomeScore);
+	Body->SetNumberField(TEXT("awayScore"), AwayScore);
+	Body->SetBoolField(TEXT("wasAbandoned"), bWasAbandoned);
+
+	const FString Url = FString::Printf(TEXT("%s/api/ReportMatchResult"), *AzureFunctionBaseUrl);
+	SendJsonPost(Url, Body, FString(), FString(), [](bool bOk, const TSharedPtr<FJsonObject>&, const FString& ErrorMsg)
+	{
+		if (!bOk)
+		{
+			UE_LOG(LogKicks, Warning, TEXT("Falha ao reportar resultado ao backend: %s"), *ErrorMsg);
+		}
+	});
+}
+
+void UKicksPlayFabSubsystem::ExecutePlayFabCloudFunction(
+	const FString& FunctionName,
+	const TSharedPtr<FJsonObject>& FunctionParameter,
+	TFunction<void(bool, const TSharedPtr<FJsonObject>&, const FString&)> Callback)
+{
+	if (PlayFabTitleId.IsEmpty() || EntityToken.IsEmpty())
+	{
+		Callback(false, nullptr, TEXT("Sessao PlayFab nao inicializada."));
+		return;
+	}
+
+	const TSharedPtr<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("FunctionName"), FunctionName);
+	if (FunctionParameter.IsValid())
+	{
+		Body->SetObjectField(TEXT("FunctionParameter"), FunctionParameter);
+	}
+	Body->SetBoolField(TEXT("GeneratePlayStreamEvent"), true);
+
+	const FString Url = FString::Printf(TEXT("https://%s.playfabapi.com/CloudScript/ExecuteFunction"), *PlayFabTitleId);
+	SendJsonPost(Url, Body, TEXT("X-EntityToken"), EntityToken, [Callback](bool bOk, const TSharedPtr<FJsonObject>& Json, const FString& ErrorMsg)
+	{
+		if (!bOk || !Json.IsValid())
+		{
+			Callback(false, nullptr, ErrorMsg);
+			return;
+		}
+
+		const TSharedPtr<FJsonObject>* DataObj = nullptr;
+		const TSharedPtr<FJsonObject>* FnResultObj = nullptr;
+		if (Json->TryGetObjectField(TEXT("data"), DataObj) && DataObj && (*DataObj).IsValid()
+			&& (*DataObj)->TryGetObjectField(TEXT("FunctionResult"), FnResultObj) && FnResultObj && (*FnResultObj).IsValid())
+		{
+			Callback(true, *FnResultObj, FString());
+			return;
+		}
+
+		Callback(true, Json, FString());
+	});
+}
+
+void UKicksPlayFabSubsystem::SendJsonPost(
+	const FString& Url,
+	const TSharedPtr<FJsonObject>& BodyObj,
+	const FString& AuthHeaderName,
+	const FString& AuthHeaderValue,
+	TFunction<void(bool, const TSharedPtr<FJsonObject>&, const FString&)> Callback)
+{
+	FString BodyString;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&BodyString);
+	FJsonSerializer::Serialize(BodyObj.ToSharedRef(), Writer);
+
+	TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request = FHttpModule::Get().CreateRequest();
+	Request->SetURL(Url);
+	Request->SetVerb(TEXT("POST"));
+	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+	if (!AuthHeaderName.IsEmpty() && !AuthHeaderValue.IsEmpty())
+	{
+		Request->SetHeader(AuthHeaderName, AuthHeaderValue);
+	}
+	Request->SetContentAsString(BodyString);
+
+	Request->OnProcessRequestComplete().BindLambda([Callback](FHttpRequestPtr, FHttpResponsePtr Response, bool bConnectedSuccessfully)
+	{
+		if (!bConnectedSuccessfully || !Response.IsValid())
+		{
+			Callback(false, nullptr, TEXT("Falha de conexao HTTP."));
+			return;
+		}
+
+		const int32 StatusCode = Response->GetResponseCode();
+		TSharedPtr<FJsonObject> ParsedJson;
+		const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Response->GetContentAsString());
+		FJsonSerializer::Deserialize(Reader, ParsedJson);
+
+		if (StatusCode < 200 || StatusCode >= 300)
+		{
+			FString ErrorMsg = FString::Printf(TEXT("HTTP %d"), StatusCode);
+			if (ParsedJson.IsValid())
+			{
+				ParsedJson->TryGetStringField(TEXT("errorMessage"), ErrorMsg);
+			}
+			Callback(false, ParsedJson, ErrorMsg);
+			return;
+		}
+
+		Callback(true, ParsedJson, FString());
+	});
+
+	Request->ProcessRequest();
+}

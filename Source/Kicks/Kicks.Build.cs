@@ -14,6 +14,9 @@ public class Kicks : ModuleRules
 			"InputCore",
 			"EnhancedInput",
 			"AIModule",
+			"HTTP",
+			"Json",
+			"JsonUtilities",
 			"UMG"
 		});
 

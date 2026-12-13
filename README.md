@@ -52,4 +52,5 @@
 - [x] **v0.6 (Base C++)** — Táticas e IA (`AKicksTeamManager`, 8 formações, planos no `D-Pad`, troca `L1/RS`, chamadas `L1/R1` e `UKicksTacticalAIComponent`)
 - [x] **v0.7 (Base C++)** — Partida completa 11v11 offline (cronômetro `2×5 min` + acréscimos, auto-spawn 11v11, arbitragem `AKicksRefereeManager` e HUD/Radar base)
 - [x] **v0.8 (Base C++)** — Multiplayer online 1v1 em servidores dedicados 60 Hz (`KicksServer.Target.cs`, `AKicksPlayerState`, `Server_*` RPCs, `NetMulticast` e compensação de Timing)
-- [ ] **v0.9** — Integração **Azure PlayFab** (Matchmaking, MMR Ranked, Economy v2 `KP`/`KC`, Custom Matches) + **Azure Functions & Supabase** (Cartório Global de Atletas Únicos e Mercado)
+- [x] **v0.9 (Base C++ & Backend)** — `UKicksPlayFabSubsystem`, `UKicksGameInstance`, Ranked MMR/Elo (`UKicksRankedSystem`), Gerador Procedural + Cap (`UKicksAthleteGenerator`), Migration SQL Supabase (`UNIQUE dna_hash`) e Azure Functions
+- [ ] **v1.0** — Early Access (PC/Steam): Modo Espectador (*Broadcast*), Sistema de Replays e polimento final de produção

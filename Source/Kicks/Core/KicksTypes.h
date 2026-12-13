@@ -230,6 +230,40 @@ enum class EKicksMatchHalf : uint8
 };
 
 UENUM(BlueprintType)
+enum class EKicksRankedDivision : uint8
+{
+	Unranked       UMETA(DisplayName = "Unranked (MD5)"),
+	BronzeIII      UMETA(DisplayName = "Bronze III"),
+	BronzeII       UMETA(DisplayName = "Bronze II"),
+	BronzeI        UMETA(DisplayName = "Bronze I"),
+	SilverIII      UMETA(DisplayName = "Silver III"),
+	SilverII       UMETA(DisplayName = "Silver II"),
+	SilverI        UMETA(DisplayName = "Silver I"),
+	GoldIII        UMETA(DisplayName = "Gold III"),
+	GoldII         UMETA(DisplayName = "Gold II"),
+	GoldI          UMETA(DisplayName = "Gold I"),
+	PlatinumIII    UMETA(DisplayName = "Platinum III"),
+	PlatinumII     UMETA(DisplayName = "Platinum II"),
+	PlatinumI      UMETA(DisplayName = "Platinum I"),
+	DiamondIII     UMETA(DisplayName = "Diamond III"),
+	DiamondII      UMETA(DisplayName = "Diamond II"),
+	DiamondI       UMETA(DisplayName = "Diamond I"),
+	MasterIII      UMETA(DisplayName = "Master III"),
+	MasterII       UMETA(DisplayName = "Master II"),
+	MasterI        UMETA(DisplayName = "Master I"),
+	KicksProTop500 UMETA(DisplayName = "Kicks Pro (Top 500)")
+};
+
+UENUM(BlueprintType)
+enum class EKicksMatchType : uint8
+{
+	ArenaPractice UMETA(DisplayName = "Kicks Arena (Practice)"),
+	Ranked1v1     UMETA(DisplayName = "Kicks Ranked (1v1)"),
+	CustomMatch   UMETA(DisplayName = "Custom Match"),
+	KicksClubs    UMETA(DisplayName = "Kicks Clubs (v2.0)")
+};
+
+UENUM(BlueprintType)
 enum class EKicksPlayStyle : uint8
 {
 	None             UMETA(DisplayName = "None"),
@@ -472,6 +506,123 @@ struct KICKS_API FKicksRadarBlip
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|UI|Radar")
 	bool bIsActiveHuman = false;
+};
+
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksPlayerProfile
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Profile")
+	FString PlayFabId;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Profile")
+	FString DisplayName;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Profile")
+	int32 BalanceKP = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Profile")
+	int32 BalanceKC = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Profile")
+	int32 SeasonPassLevel = 1;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Profile")
+	int32 SeasonPassXP = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Profile")
+	int32 MMR = 1200;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Profile")
+	int32 PlacementMatchesPlayed = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Profile")
+	EKicksRankedDivision PeakDivision = EKicksRankedDivision::Unranked;
+};
+
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksProceduralAthleteRecord
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Athlete")
+	FString AthleteUuid;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Athlete")
+	FString DnaHash;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Athlete")
+	FString OwnerPlayFabId;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Athlete")
+	FString PlayFabItemId;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Athlete")
+	FString FullName;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Athlete")
+	FString NationalityCode = TEXT("BR");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Athlete")
+	EKicksFieldRole PrimaryRole = EKicksFieldRole::ST;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Athlete")
+	FKicksAthleteStats Stats;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Athlete")
+	int32 XP = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Athlete")
+	int32 CapPointsUsed = 0;
+};
+
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksCustomMatchSettings
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|CustomMatch")
+	FString LobbyCode;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|CustomMatch")
+	FString Region = TEXT("SouthAmerica");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|CustomMatch", meta = (ClampMin = "120.0", ClampMax = "600.0"))
+	float HalfDurationSeconds = KicksPitchConstants::DefaultHalfDurationSeconds;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|CustomMatch")
+	bool bEnableExtraTimeAndPenalties = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|CustomMatch")
+	bool bCompetitiveRulesLocked = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|CustomMatch", meta = (ClampMin = "0", ClampMax = "16"))
+	int32 MaxSpectators = 4;
+};
+
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksMarketListing
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Market")
+	FString ListingId;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Market")
+	FString AthleteUuid;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Market")
+	FString SellerPlayFabId;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Market")
+	int32 PriceKP = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Market")
+	FString FullName;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Market")
+	EKicksFieldRole PrimaryRole = EKicksFieldRole::ST;
 };
 
 /**
