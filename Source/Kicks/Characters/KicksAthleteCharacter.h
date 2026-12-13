@@ -15,6 +15,7 @@ class UKicksPassingComponent;
 class UKicksShootingComponent;
 class UKicksStaminaComponent;
 class UKicksTacticalAIComponent;
+class UMaterialInterface;
 
 /**
  * Atleta jogável do KICKS.
@@ -154,9 +155,26 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete")
 	void ApplyProceduralProfile(const FKicksProceduralAthleteRecord& Profile);
 
+	/** Pinta as malhas de uniforme (as que usam o material Home ou Away) com a cor do time atual. */
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Visual")
+	void ApplyTeamKitVisuals();
+
 protected:
-	UPROPERTY(EditAnywhere, Replicated, BlueprintReadOnly, Category = "Kicks|Athlete")
+	virtual void BeginPlay() override;
+
+	UFUNCTION()
+	void OnRep_TeamSide();
+
+	UPROPERTY(EditAnywhere, ReplicatedUsing = OnRep_TeamSide, BlueprintReadOnly, Category = "Kicks|Athlete")
 	EKicksTeamSide TeamSide = EKicksTeamSide::Home;
+
+	/** Material de uniforme do time da casa (padrão: M_KicksKitHome do Brand Guide). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Visual")
+	TSoftObjectPtr<UMaterialInterface> HomeKitMaterial;
+
+	/** Material de uniforme do time visitante (padrão: M_KicksKitAway do Brand Guide). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Visual")
+	TSoftObjectPtr<UMaterialInterface> AwayKitMaterial;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Athlete")
 	bool bIsHumanControlled = false;

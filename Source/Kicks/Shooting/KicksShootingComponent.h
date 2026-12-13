@@ -46,6 +46,24 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Kicks|Shooting")
 	bool IsChargingOrWindingUp() const { return ShotState != EKicksShotState::Idle; }
 
+	/** Segundos restantes até o impacto do chute (fase WindUp). Usado pela barra de Timing do HUD. */
+	UFUNCTION(BlueprintPure, Category = "Kicks|Shooting|Timing")
+	float GetWindUpRemainingSec() const { return WindUpRemaining; }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Shooting|Timing")
+	float GetWindUpDurationSec() const { return ShotWindUpDurationSec; }
+
+	/** Meia-janela do Timing verde para este atleta (considera o PlayStyle Cold Blooded). */
+	UFUNCTION(BlueprintPure, Category = "Kicks|Shooting|Timing")
+	float GetPerfectTimingHalfWindowSec() const;
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Shooting|Timing")
+	float GetOkTimingHalfWindowSec() const { return OkTimingHalfWindowSec; }
+
+	/** true se o 2º toque de Timing já foi usado neste chute. */
+	UFUNCTION(BlueprintPure, Category = "Kicks|Shooting|Timing")
+	bool HasAttemptedTiming() const { return bTimingAttempted; }
+
 	UPROPERTY(BlueprintAssignable, Category = "Kicks|Shooting")
 	FOnKicksShotChargeChanged OnShotChargeChanged;
 

@@ -1,4 +1,5 @@
 #include "Core/KicksGameMode.h"
+#include "Kicks.h"
 #include "Ball/KicksBall.h"
 #include "Ball/KicksBallControlComponent.h"
 #include "Characters/KicksAthleteCharacter.h"
@@ -20,6 +21,7 @@
 #include "Networking/KicksPlayFabSubsystem.h"
 #include "Tactics/KicksTeamManager.h"
 #include "TimerManager.h"
+#include "UI/KicksHUD.h"
 
 AKicksGameMode::AKicksGameMode()
 {
@@ -27,6 +29,7 @@ AKicksGameMode::AKicksGameMode()
 
 	DefaultPawnClass = nullptr;
 	PlayerControllerClass = AKicksTeamPlayerController::StaticClass();
+	HUDClass = AKicksHUD::StaticClass();
 	PlayerStateClass = AKicksPlayerState::StaticClass();
 	GameStateClass = AKicksGameState::StaticClass();
 	BallClass = AKicksBall::StaticClass();
@@ -317,6 +320,10 @@ void AKicksGameMode::RegisterGoalScored(EKicksTeamSide ScoringTeam, AKicksAthlet
 	}
 
 	KicksGS->AddScore(ScoringTeam, Scorer);
+	UE_LOG(LogKicks, Log, TEXT("Partida: GOL %s de %s (%d x %d)"),
+		*UEnum::GetValueAsString(ScoringTeam),
+		Scorer ? *Scorer->GetAthleteDisplayName() : TEXT("(desconhecido)"),
+		KicksGS->GetHomeScore(), KicksGS->GetAwayScore());
 
 	if (KicksGS->IsGoldenGoalActive())
 	{

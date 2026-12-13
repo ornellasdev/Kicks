@@ -5,6 +5,8 @@
 #include "Ball/KicksBallControlComponent.h"
 #include "Characters/KicksAttributeComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "Core/KicksGameState.h"
 #include "Defending/KicksDefendingComponent.h"
 #include "Dribbling/KicksDribblingComponent.h"
@@ -43,6 +45,43 @@ AKicksAthleteCharacter::AKicksAthleteCharacter(const FObjectInitializer& ObjectI
 	DefendingComponent = CreateDefaultSubobject<UKicksDefendingComponent>(TEXT("DefendingComponent"));
 	GoalkeeperComponent = CreateDefaultSubobject<UKicksGoalkeeperComponent>(TEXT("GoalkeeperComponent"));
 	TacticalAIComponent = CreateDefaultSubobject<UKicksTacticalAIComponent>(TEXT("TacticalAIComponent"));
+
+	HomeKitMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(TEXT("/Game/Materials/M_KicksKitHome.M_KicksKitHome")));
+	AwayKitMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(TEXT("/Game/Materials/M_KicksKitAway.M_KicksKitAway")));
+}
+
+void AKicksAthleteCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+	ApplyTeamKitVisuals();
+}
+
+void AKicksAthleteCharacter::OnRep_TeamSide()
+{
+	ApplyTeamKitVisuals();
+}
+
+void AKicksAthleteCharacter::ApplyTeamKitVisuals()
+{
+	UMaterialInterface* HomeMat = HomeKitMaterial.LoadSynchronous();
+	UMaterialInterface* AwayMat = AwayKitMaterial.LoadSynchronous();
+	if (!HomeMat || !AwayMat)
+	{
+		return;
+	}
+
+	UMaterialInterface* DesiredMat = (TeamSide == EKicksTeamSide::Away) ? AwayMat : HomeMat;
+
+	TArray<UStaticMeshComponent*> MeshComponents;
+	GetComponents<UStaticMeshComponent>(MeshComponents);
+	for (UStaticMeshComponent* MeshComp : MeshComponents)
+	{
+		const UMaterialInterface* CurrentMat = MeshComp ? MeshComp->GetMaterial(0) : nullptr;
+		if (CurrentMat && (CurrentMat == HomeMat || CurrentMat == AwayMat) && CurrentMat != DesiredMat)
+		{
+			MeshComp->SetMaterial(0, DesiredMat);
+		}
+	}
 }
 
 void AKicksAthleteCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -63,6 +102,7 @@ void AKicksAthleteCharacter::SetTeamSide(EKicksTeamSide NewTeamSide)
 	if (HasAuthority())
 	{
 		TeamSide = NewTeamSide;
+		ApplyTeamKitVisuals();
 	}
 }
 
