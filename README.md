@@ -22,6 +22,7 @@
 - **Game Design Document (GDD v1.1):** [`Docs/README.md`](./Docs/README.md)
 - **Brand Guide v2.0 (Identidade Visual & Mockups HTML):** [`Docs/Brand/kicks-brand-guide.html`](./Docs/Brand/kicks-brand-guide.html)
 - **Technical Design Document (TDD UE5 C++):** [`Docs/TDD/README.md`](./Docs/TDD/README.md)
+- **Guia de Compilação (UE 5.9.0 Preview) & Vertical Slice:** [`Docs/TDD/06-guia-compilacao-ue59-e-vertical-slice.md`](./Docs/TDD/06-guia-compilacao-ue59-e-vertical-slice.md)
 - **Plano de Implementação da v0.1:** [`Docs/TDD/04-plano-implementacao-v01.md`](./Docs/TDD/04-plano-implementacao-v01.md)
 
 ---
@@ -30,7 +31,7 @@
 
 | Tecnologia | Uso |
 | :--- | :--- |
-| **Unreal Engine 5.4 / 5.5** | Engine principal |
+| **Unreal Engine 5.9.0 Preview** | Engine principal (`BuildSettingsVersion.Latest`) |
 | **C++20** | Sistemas core (movimentação, física da bola, stamina, ações, rede, IA) |
 | **Blueprints / UMG** | Prototipagem, câmeras, animações e HUD |
 | **Blender** | Modelagem 3D |
