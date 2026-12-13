@@ -1,0 +1,47 @@
+# ⚽ KICKS
+
+> **Your Skills. Your Game.**
+
+**KICKS** é um jogo de futebol competitivo em desenvolvimento na **Unreal Engine 5 (C++ + Blueprints)**, projetado com foco em responsividade, física independente da bola, defesa 100% manual, alto teto mecânico e integridade competitiva (**Zero Pay-to-Win**).
+
+---
+
+## Visão Rápida
+
+- **Estilo Visual:** Semi-realista estilizado (`#7C3AED` Roxo Elétrico, `#BFFF00` Verde Neon, `#101014` Preto Carbono, `#FFFFFF` Branco)
+- **Gameplay:** Híbrido entre arcade competitivo e fundamentos de simulação
+- **Fase 1 (v0.1 → v1.0):** 11v11 competitivo (1v1 humano, controle completo da equipe)
+- **Fase 2 (v2.0):** **Kicks Clubs** (11v11 com até 22 jogadores humanos, controle individual)
+- **Plataforma Inicial:** PC (Steam) — expansão futura para PlayStation e Xbox
+- **Modelo:** Free-to-Play com cosméticos e Passe de Temporada bimestral
+
+---
+
+## Documentação Oficial
+
+- **Game Design Document (GDD v1.1):** [`Docs/README.md`](./Docs/README.md)
+- **Technical Design Document (TDD UE5 C++):** [`Docs/TDD/README.md`](./Docs/TDD/README.md)
+- **Plano de Implementação da v0.1:** [`Docs/TDD/04-plano-implementacao-v01.md`](./Docs/TDD/04-plano-implementacao-v01.md)
+
+---
+
+## Stack Tecnológica
+
+| Tecnologia | Uso |
+| :--- | :--- |
+| **Unreal Engine 5.4 / 5.5** | Engine principal |
+| **C++20** | Sistemas core (movimentação, física da bola, stamina, ações, rede, IA) |
+| **Blueprints / UMG** | Prototipagem, câmeras, animações e HUD |
+| **Blender** | Modelagem 3D |
+| **Supabase** | Contas, atletas procedurais, economia (`KP`/`KC`), Passe e MMR |
+| **Epic Online Services (EOS)** | Matchmaking, lobbies privados e recursos online |
+| **GitHub + Git LFS** | Versionamento de código e assets |
+
+---
+
+## Status Atual
+
+- [x] Game Design Document (GDD v1.1) modular concluído
+- [x] Technical Design Document (TDD) para UE5 C++ concluído
+- [x] Repositório base configurado com `.gitignore` (UE5) e `.gitattributes` (Git LFS)
+- [ ] **v0.1** — Projeto UE5 C++, campo oficial, atleta jogável, stamina dupla e câmera competitiva

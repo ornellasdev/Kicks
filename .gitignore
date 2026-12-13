@@ -1,0 +1,57 @@
+# ============================================
+# Unreal Engine 5 — .gitignore oficial do KICKS
+# ============================================
+
+# Pastas geradas automaticamente pela Unreal Engine
+Binaries/
+Build/
+DerivedDataCache/
+Intermediate/
+Saved/
+Releases/
+Script/
+
+# Arquivos de projeto / solução gerados por IDEs
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+*.xcodeproj/
+*.xcworkspace/
+*.code-workspace
+Makefile
+CMakeLists.txt
+compile_commands.json
+.vs/
+.vscode/
+.idea/
+.cache/
+
+# Arquivos temporários e de compilação
+*.pdb
+*.obj
+*.ilk
+*.exp
+*.lib
+*.dll
+*.so
+*.dylib
+*.log
+*.tmp
+*.bak
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# Assets temporários do Blender
+*.blend1
+*.blend2
+
+# Variáveis de ambiente e segredos locais (Supabase / EOS)
+.env
+.env.local
+.env.*.local
+Config/DefaultEngine.local.ini
