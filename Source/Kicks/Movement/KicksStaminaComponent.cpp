@@ -35,6 +35,18 @@ void UKicksStaminaComponent::ConsumeBurstStamina(float InstantCost, float Fatigu
 	OnStaminaChanged.Broadcast(GetCurrentSprintNormalized(), GetMaxCapNormalized());
 }
 
+void UKicksStaminaComponent::ResetFullStamina()
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority())
+	{
+		return;
+	}
+
+	CurrentSprintStamina = 100.0f;
+	MaxEnergyCap = 100.0f;
+	OnStaminaChanged.Broadcast(1.0f, 1.0f);
+}
+
 void UKicksStaminaComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);

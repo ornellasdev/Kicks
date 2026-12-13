@@ -24,7 +24,7 @@ public:
 	virtual void Tick(float DeltaTime) override;
 
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Match")
-	void RegisterGoalScored(EKicksTeamSide ScoringTeam, AKicksAthleteCharacter* Scorer);
+	virtual void RegisterGoalScored(EKicksTeamSide ScoringTeam, AKicksAthleteCharacter* Scorer);
 
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Match")
 	void PositionTeamsForKickoff();
@@ -68,6 +68,8 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Match|Arena")
 	float GoldenGoalPauseSeconds = 3.5f;
 
+	void ResetBallToCenter(AKicksGameState* KicksGS);
+
 private:
 	FTimerHandle GoalResetTimerHandle;
 	FTimerHandle HalfTimeTimerHandle;
@@ -81,7 +83,6 @@ private:
 	void SetupTeamManagersAndRoster(AKicksGameState* KicksGS);
 	void FillTeamRosterToLimit(AKicksTeamManager* Manager, EKicksTeamSide Side);
 	AKicksAthleteCharacter* FindStartingAthleteForTeam(const AKicksTeamManager* Manager) const;
-	void ResetBallToCenter(AKicksGameState* KicksGS);
 	void ResetBallAfterGoal();
 	void StartSecondHalf();
 	void StartGoldenGoal();

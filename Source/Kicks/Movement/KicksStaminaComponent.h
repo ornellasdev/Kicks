@@ -28,6 +28,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Stamina")
 	void ConsumeBurstStamina(float InstantCost, float FatigueCost);
 
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Stamina")
+	void ResetFullStamina();
+
 	UFUNCTION(BlueprintPure, Category = "Kicks|Stamina")
 	bool CanSprint() const { return CurrentSprintStamina > MinSprintThreshold; }
 

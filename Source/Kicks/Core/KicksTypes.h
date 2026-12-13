@@ -818,6 +818,73 @@ struct KICKS_API FKicksArenaLeaderboardEntry
 	int32 ProArenaLosses = 0;
 };
 
+UENUM(BlueprintType)
+enum class EKicksTrainingMode : uint8
+{
+	FreePlay1v1      UMETA(DisplayName = "Free Play 1v1 vs GK"),
+	TimingFinishing  UMETA(DisplayName = "Timing Finishing Challenge"),
+	SetPieceFreeKick UMETA(DisplayName = "Free Kick Practice"),
+	SetPiecePenalty  UMETA(DisplayName = "Penalty Kick Practice"),
+	DribbleCircuit   UMETA(DisplayName = "Dribble Circuit (RS)")
+};
+
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksTrainingTargetZone
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Training")
+	FVector WorldCenter = FVector::ZeroVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Training")
+	float RadiusCm = 85.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Training")
+	int32 BonusPoints = 250;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Training")
+	bool bActive = false;
+};
+
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksTrainingSessionStats
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Training")
+	EKicksTrainingMode ActiveMode = EKicksTrainingMode::FreePlay1v1;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Training")
+	int32 CurrentScore = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Training")
+	int32 PersonalBestScore = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Training")
+	int32 CurrentStreak = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Training")
+	int32 BestStreak = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Training")
+	int32 GoalsScored = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Training")
+	int32 GreenTimingShots = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Training")
+	int32 CleanSkillMoves = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Training")
+	int32 TargetsHit = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Training")
+	int32 AttemptsTotal = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Training")
+	float RemainingChallengeSeconds = 0.0f;
+};
+
 /**
  * Dimensões oficiais do campo em centímetros (1 UU = 1 cm).
  */
