@@ -4,6 +4,7 @@
 #include "Characters/KicksAthleteCharacter.h"
 #include "Components/SphereComponent.h"
 #include "Controllers/KicksTeamPlayerController.h"
+#include "Core/KicksGameInstance.h"
 #include "Core/KicksGameState.h"
 #include "Core/KicksPlayerState.h"
 #include "Core/KicksTypes.h"
@@ -11,8 +12,10 @@
 #include "Engine/World.h"
 #include "Goalkeeper/KicksGoalkeeperComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Match/KicksArenaSystem.h"
 #include "Match/KicksGoalVolume.h"
 #include "Match/KicksRefereeManager.h"
+#include "Misc/DateTime.h"
 #include "Networking/KicksPlayFabSubsystem.h"
 #include "Tactics/KicksTeamManager.h"
 #include "TimerManager.h"
@@ -37,6 +40,14 @@ void AKicksGameMode::BeginPlay()
 	Super::BeginPlay();
 
 	EnsureMatchActorsInitialized();
+
+	if (const UKicksGameInstance* KicksGI = GetGameInstance<UKicksGameInstance>())
+	{
+		if (KicksGI->GetActiveMatchType() == EKicksMatchType::KicksArena)
+		{
+			bEnableGoldenGoalTiebreaker = true;
+		}
+	}
 
 	if (AKicksGameState* KicksGS = GetGameState<AKicksGameState>())
 	{
@@ -208,8 +219,30 @@ void AKicksGameMode::Tick(float DeltaTime)
 	}
 	else if (KicksGS->GetCurrentHalf() == EKicksMatchHalf::SecondHalf && Elapsed >= ((HalfLen * 2.0f) + Stoppage))
 	{
-		KicksGS->SetMatchPhase(EKicksMatchPhase::FullTime);
-		ReportFinalMatchResultToPlayFab(KicksGS);
+		if (bEnableGoldenGoalTiebreaker && KicksGS->GetHomeScore() == KicksGS->GetAwayScore())
+		{
+			KicksGS->SetMatchPhase(EKicksMatchPhase::GoldenGoalPause);
+			KicksGS->ResetStoppageSeconds();
+			ResetBallToCenter(KicksGS);
+			PositionTeamsForKickoff();
+
+			if (UWorld* World = GetWorld())
+			{
+				World->GetTimerManager().ClearTimer(GoldenGoalTimerHandle);
+				World->GetTimerManager().SetTimer(
+					GoldenGoalTimerHandle,
+					this,
+					&AKicksGameMode::StartGoldenGoal,
+					GoldenGoalPauseSeconds,
+					false
+				);
+			}
+		}
+		else
+		{
+			KicksGS->SetMatchPhase(EKicksMatchPhase::FullTime);
+			ReportFinalMatchResultToPlayFab(KicksGS);
+		}
 	}
 }
 
@@ -232,6 +265,14 @@ void AKicksGameMode::RegisterGoalScored(EKicksTeamSide ScoringTeam, AKicksAthlet
 	}
 
 	KicksGS->AddScore(ScoringTeam, Scorer);
+
+	if (KicksGS->IsGoldenGoalActive())
+	{
+		KicksGS->SetMatchPhase(EKicksMatchPhase::FullTime);
+		ReportFinalMatchResultToPlayFab(KicksGS);
+		return;
+	}
+
 	KicksGS->SetMatchPhase(EKicksMatchPhase::GoalScored);
 
 	if (UWorld* World = GetWorld())
@@ -539,6 +580,25 @@ void AKicksGameMode::StartSecondHalf()
 	KicksGS->SetMatchPhase(EKicksMatchPhase::Playing);
 }
 
+void AKicksGameMode::StartGoldenGoal()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	AKicksGameState* KicksGS = GetGameState<AKicksGameState>();
+	if (!KicksGS)
+	{
+		return;
+	}
+
+	ResetBallToCenter(KicksGS);
+	PositionTeamsForKickoff();
+	KicksGS->SetMatchClockState(KicksGS->GetHalfDurationSeconds() * 2.0f, EKicksMatchHalf::GoldenGoal);
+	KicksGS->SetMatchPhase(EKicksMatchPhase::Playing);
+}
+
 void AKicksGameMode::ReportFinalMatchResultToPlayFab(const AKicksGameState* KicksGS)
 {
 	if (!HasAuthority() || bMatchResultReported || !KicksGS)
@@ -575,13 +635,33 @@ void AKicksGameMode::ReportFinalMatchResultToPlayFab(const AKicksGameState* Kick
 	{
 		if (UKicksPlayFabSubsystem* PlayFabSub = GI->GetSubsystem<UKicksPlayFabSubsystem>())
 		{
+			const int32 HomeScore = KicksGS->GetHomeScore();
+			const int32 AwayScore = KicksGS->GetAwayScore();
+
 			PlayFabSub->ReportMatchResultFromServer(
 				HomePlayFabId,
 				AwayPlayFabId,
-				KicksGS->GetHomeScore(),
-				KicksGS->GetAwayScore(),
+				HomeScore,
+				AwayScore,
 				false
 			);
+
+			if (const UKicksGameInstance* KicksGI = Cast<UKicksGameInstance>(GI))
+			{
+				if (KicksGI->GetActiveMatchType() == EKicksMatchType::KicksArena && HomeScore != AwayScore)
+				{
+					const FString WinnerId = (HomeScore > AwayScore) ? HomePlayFabId : AwayPlayFabId;
+					const FString LoserId = (HomeScore > AwayScore) ? AwayPlayFabId : HomePlayFabId;
+					const FString EventWeekId = UKicksArenaSystem::GetCurrentEventWeekIdUtc(FDateTime::UtcNow());
+
+					PlayFabSub->ReportArenaMatchResultFromServer(
+						WinnerId,
+						LoserId,
+						EventWeekId,
+						KicksGS->IsGoldenGoalActive()
+					);
+				}
+			}
 		}
 	}
 }

@@ -9,10 +9,11 @@ enum class EKicksMatchPhase : uint8
 	PreMatch    UMETA(DisplayName = "Pre-Match"),
 	Kickoff     UMETA(DisplayName = "Kickoff"),
 	Playing     UMETA(DisplayName = "Playing"),
-	GoalScored  UMETA(DisplayName = "Goal Scored"),
-	SetPiece    UMETA(DisplayName = "Set Piece"),
-	HalfTime    UMETA(DisplayName = "Half Time"),
-	FullTime    UMETA(DisplayName = "Full Time")
+	GoalScored      UMETA(DisplayName = "Goal Scored"),
+	SetPiece        UMETA(DisplayName = "Set Piece"),
+	HalfTime        UMETA(DisplayName = "Half Time"),
+	GoldenGoalPause UMETA(DisplayName = "Golden Goal Pause"),
+	FullTime        UMETA(DisplayName = "Full Time")
 };
 
 UENUM(BlueprintType)
@@ -226,7 +227,8 @@ enum class EKicksMatchHalf : uint8
 	FirstHalf       UMETA(DisplayName = "1st Half"),
 	SecondHalf      UMETA(DisplayName = "2nd Half"),
 	ExtraTimeFirst  UMETA(DisplayName = "Extra Time 1st"),
-	ExtraTimeSecond UMETA(DisplayName = "Extra Time 2nd")
+	ExtraTimeSecond UMETA(DisplayName = "Extra Time 2nd"),
+	GoldenGoal      UMETA(DisplayName = "Golden Goal (Sudden Death)")
 };
 
 UENUM(BlueprintType)
@@ -257,10 +259,30 @@ enum class EKicksRankedDivision : uint8
 UENUM(BlueprintType)
 enum class EKicksMatchType : uint8
 {
-	ArenaPractice UMETA(DisplayName = "Kicks Arena (Practice)"),
+	KicksTraining UMETA(DisplayName = "Kicks Training (Practice)"),
+	KicksArena    UMETA(DisplayName = "Kicks Arena (Knockouts)"),
 	Ranked1v1     UMETA(DisplayName = "Kicks Ranked (1v1)"),
 	CustomMatch   UMETA(DisplayName = "Custom Match"),
 	KicksClubs    UMETA(DisplayName = "Kicks Clubs (v2.0)")
+};
+
+UENUM(BlueprintType)
+enum class EKicksArenaLeague : uint8
+{
+	Bronze   UMETA(DisplayName = "Bronze"),
+	Silver   UMETA(DisplayName = "Prata"),
+	Gold     UMETA(DisplayName = "Ouro"),
+	Elite    UMETA(DisplayName = "Elite"),
+	ProArena UMETA(DisplayName = "PRO ARENA")
+};
+
+UENUM(BlueprintType)
+enum class EKicksArenaRunStatus : uint8
+{
+	NotStarted        UMETA(DisplayName = "Not Started"),
+	Active            UMETA(DisplayName = "Active"),
+	CompletedPromoted UMETA(DisplayName = "Completed & Promoted"),
+	Eliminated        UMETA(DisplayName = "Eliminated")
 };
 
 UENUM(BlueprintType)
@@ -689,6 +711,111 @@ struct KICKS_API FKicksMatchLiveStats
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Match|Stats")
 	int32 AwaySaves = 0;
+};
+
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksArenaLeagueRule
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena")
+	EKicksArenaLeague League = EKicksArenaLeague::Bronze;
+
+	/** 0 = ilimitado por tentativas (eliminação ocorre por MaxLossesToEliminate). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena")
+	int32 MaxAttempts = 20;
+
+	/** 0 = sem limite direto de derrotas (eliminação ocorre ao esgotar MaxAttempts). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena")
+	int32 MaxLossesToEliminate = 0;
+
+	/** Vitórias exigidas por subdivisão (III -> II -> I). Vazio em PRO ARENA. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena")
+	TArray<int32> SubdivisionWinsRequired;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena")
+	bool bUsesMMRMatchmaking = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena")
+	EKicksArenaLeague NextLeague = EKicksArenaLeague::Silver;
+};
+
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksArenaWeeklyRun
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena")
+	FString EventWeekId;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena")
+	EKicksArenaLeague CurrentLeague = EKicksArenaLeague::Bronze;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena")
+	EKicksArenaLeague NextWeekLeague = EKicksArenaLeague::Bronze;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena")
+	int32 CurrentSubdivisionIndex = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena")
+	int32 WinsInCurrentSubdivision = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena")
+	int32 AttemptsUsed = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena")
+	int32 MaxAttempts = 20;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena")
+	int32 TotalWins = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena")
+	int32 TotalLosses = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena")
+	EKicksArenaRunStatus Status = EKicksArenaRunStatus::NotStarted;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena")
+	bool bRewardsClaimed = false;
+};
+
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksArenaRewardSummary
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena|Rewards")
+	int32 RewardKP = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena|Rewards")
+	int32 SeasonPassXP = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena|Rewards")
+	int32 CosmeticPackTier = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena|Rewards")
+	FString TitleBadge;
+};
+
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksArenaLeaderboardEntry
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena|Leaderboard")
+	int32 Rank = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena|Leaderboard")
+	FString PlayFabId;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena|Leaderboard")
+	FString DisplayName;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena|Leaderboard")
+	int32 ProArenaWins = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Arena|Leaderboard")
+	int32 ProArenaLosses = 0;
 };
 
 /**

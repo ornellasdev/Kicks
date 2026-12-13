@@ -8,6 +8,8 @@
 #include "Interfaces/IHttpRequest.h"
 #include "Interfaces/IHttpResponse.h"
 #include "Kicks.h"
+#include "Match/KicksArenaSystem.h"
+#include "Misc/DateTime.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
@@ -228,6 +230,277 @@ void UKicksPlayFabSubsystem::CancelMatchmaking()
 
 	bIsSearchingMatch = false;
 	OnMatchmakingStateChanged.Broadcast(false, TEXT("Busca cancelada."), FString());
+}
+
+namespace KicksArenaJsonHelpers
+{
+	static EKicksArenaLeague ParseLeague(const FString& LeagueStr)
+	{
+		if (LeagueStr.Equals(TEXT("silver"), ESearchCase::IgnoreCase))
+		{
+			return EKicksArenaLeague::Silver;
+		}
+		if (LeagueStr.Equals(TEXT("gold"), ESearchCase::IgnoreCase))
+		{
+			return EKicksArenaLeague::Gold;
+		}
+		if (LeagueStr.Equals(TEXT("elite"), ESearchCase::IgnoreCase))
+		{
+			return EKicksArenaLeague::Elite;
+		}
+		if (LeagueStr.Equals(TEXT("pro_arena"), ESearchCase::IgnoreCase))
+		{
+			return EKicksArenaLeague::ProArena;
+		}
+		return EKicksArenaLeague::Bronze;
+	}
+
+	static EKicksArenaRunStatus ParseRunStatus(const FString& StatusStr)
+	{
+		if (StatusStr.Equals(TEXT("completed_promoted"), ESearchCase::IgnoreCase))
+		{
+			return EKicksArenaRunStatus::CompletedPromoted;
+		}
+		if (StatusStr.Equals(TEXT("eliminated"), ESearchCase::IgnoreCase))
+		{
+			return EKicksArenaRunStatus::Eliminated;
+		}
+		if (StatusStr.Equals(TEXT("active"), ESearchCase::IgnoreCase))
+		{
+			return EKicksArenaRunStatus::Active;
+		}
+		return EKicksArenaRunStatus::NotStarted;
+	}
+}
+
+void UKicksPlayFabSubsystem::RequestArenaWeeklyStatus()
+{
+	const FDateTime NowUtc = FDateTime::UtcNow();
+	const FString WeekId = UKicksArenaSystem::GetCurrentEventWeekIdUtc(NowUtc);
+
+	if (PlayFabTitleId.IsEmpty())
+	{
+		if (CachedArenaRun.EventWeekId != WeekId)
+		{
+			const EKicksArenaLeague StartingLeague = (CachedArenaRun.EventWeekId.IsEmpty())
+				? EKicksArenaLeague::Bronze
+				: CachedArenaRun.NextWeekLeague;
+			CachedArenaRun = UKicksArenaSystem::CreateInitialWeeklyRun(WeekId, StartingLeague);
+		}
+
+		if (UKicksGameInstance* KicksGI = Cast<UKicksGameInstance>(GetGameInstance()))
+		{
+			KicksGI->SetCachedArenaRun(CachedArenaRun);
+		}
+
+		OnArenaRunUpdated.Broadcast(true, CachedArenaRun, FString());
+		return;
+	}
+
+	const TSharedPtr<FJsonObject> Params = MakeShared<FJsonObject>();
+	Params->SetStringField(TEXT("playFabId"), CachedProfile.PlayFabId);
+	Params->SetStringField(TEXT("eventWeekId"), WeekId);
+
+	TWeakObjectPtr<UKicksPlayFabSubsystem> WeakThis(this);
+	ExecutePlayFabCloudFunction(TEXT("GetKicksArenaStatus"), Params, [WeakThis, WeekId](bool bOk, const TSharedPtr<FJsonObject>& ResultJson, const FString& ErrorMsg)
+	{
+		UKicksPlayFabSubsystem* Self = WeakThis.Get();
+		if (!Self)
+		{
+			return;
+		}
+
+		if (!bOk || !ResultJson.IsValid())
+		{
+			Self->OnArenaRunUpdated.Broadcast(false, Self->CachedArenaRun, ErrorMsg);
+			return;
+		}
+
+		FKicksArenaWeeklyRun ParsedRun;
+		ParsedRun.EventWeekId = WeekId;
+
+		FString LeagueStr;
+		if (ResultJson->TryGetStringField(TEXT("league"), LeagueStr))
+		{
+			ParsedRun.CurrentLeague = KicksArenaJsonHelpers::ParseLeague(LeagueStr);
+		}
+
+		FString NextLeagueStr;
+		if (ResultJson->TryGetStringField(TEXT("nextWeekLeague"), NextLeagueStr))
+		{
+			ParsedRun.NextWeekLeague = KicksArenaJsonHelpers::ParseLeague(NextLeagueStr);
+		}
+
+		FString StatusStr;
+		if (ResultJson->TryGetStringField(TEXT("status"), StatusStr))
+		{
+			ParsedRun.Status = KicksArenaJsonHelpers::ParseRunStatus(StatusStr);
+		}
+
+		ResultJson->TryGetNumberField(TEXT("subdivisionIndex"), ParsedRun.CurrentSubdivisionIndex);
+		ResultJson->TryGetNumberField(TEXT("winsInSubdivision"), ParsedRun.WinsInCurrentSubdivision);
+		ResultJson->TryGetNumberField(TEXT("attemptsUsed"), ParsedRun.AttemptsUsed);
+		ResultJson->TryGetNumberField(TEXT("maxAttempts"), ParsedRun.MaxAttempts);
+		ResultJson->TryGetNumberField(TEXT("totalWins"), ParsedRun.TotalWins);
+		ResultJson->TryGetNumberField(TEXT("totalLosses"), ParsedRun.TotalLosses);
+		ResultJson->TryGetBoolField(TEXT("rewardsClaimed"), ParsedRun.bRewardsClaimed);
+
+		Self->CachedArenaRun = ParsedRun;
+		if (UKicksGameInstance* KicksGI = Cast<UKicksGameInstance>(Self->GetGameInstance()))
+		{
+			KicksGI->SetCachedArenaRun(ParsedRun);
+		}
+
+		Self->OnArenaRunUpdated.Broadcast(true, ParsedRun, FString());
+	});
+}
+
+void UKicksPlayFabSubsystem::StartArenaMatchmaking(const FString& Region)
+{
+	const FDateTime NowUtc = FDateTime::UtcNow();
+	if (!PlayFabTitleId.IsEmpty() && !UKicksArenaSystem::IsArenaWeekendOpenUtc(NowUtc))
+	{
+		OnMatchmakingStateChanged.Broadcast(false, TEXT("Kicks Arena disponivel apenas de Sexta 09:00 UTC a Segunda 09:00 UTC."), FString());
+		return;
+	}
+
+	if (!UKicksArenaSystem::CanPlayAnotherArenaMatch(CachedArenaRun))
+	{
+		OnMatchmakingStateChanged.Broadcast(false, TEXT("Sua participacao semanal no Kicks Arena ja foi encerrada. Volte na proxima semana!"), FString());
+		return;
+	}
+
+	if (UKicksGameInstance* KicksGI = Cast<UKicksGameInstance>(GetGameInstance()))
+	{
+		KicksGI->SetActiveMatchType(EKicksMatchType::KicksArena);
+	}
+
+	bIsSearchingMatch = true;
+	const FKicksArenaLeagueRule Rule = UKicksArenaSystem::GetLeagueRule(CachedArenaRun.CurrentLeague);
+	const FString QueueModeLabel = Rule.bUsesMMRMatchmaking
+		? FString::Printf(TEXT("MMR %d - Bronze"), CachedProfile.MMR)
+		: TEXT("Pool da Liga");
+
+	const FString Msg = FString::Printf(TEXT("Buscando partida Kicks Arena (%s | %s)..."), *Region, *QueueModeLabel);
+	OnMatchmakingStateChanged.Broadcast(true, Msg, FString());
+}
+
+void UKicksPlayFabSubsystem::RequestProArenaTop500Leaderboard(const FString& EventWeekId)
+{
+	const FString TargetWeek = EventWeekId.IsEmpty()
+		? UKicksArenaSystem::GetCurrentEventWeekIdUtc(FDateTime::UtcNow())
+		: EventWeekId;
+
+	if (PlayFabTitleId.IsEmpty())
+	{
+		TArray<FKicksArenaLeaderboardEntry> DevEntries;
+		if (CachedArenaRun.CurrentLeague == EKicksArenaLeague::ProArena && CachedArenaRun.TotalWins > 0)
+		{
+			FKicksArenaLeaderboardEntry SelfEntry;
+			SelfEntry.Rank = 1;
+			SelfEntry.PlayFabId = CachedProfile.PlayFabId;
+			SelfEntry.DisplayName = CachedProfile.DisplayName;
+			SelfEntry.ProArenaWins = CachedArenaRun.TotalWins;
+			SelfEntry.ProArenaLosses = CachedArenaRun.TotalLosses;
+			DevEntries.Add(SelfEntry);
+		}
+		OnArenaLeaderboardReceived.Broadcast(true, DevEntries, FString());
+		return;
+	}
+
+	const TSharedPtr<FJsonObject> Params = MakeShared<FJsonObject>();
+	Params->SetStringField(TEXT("eventWeekId"), TargetWeek);
+	Params->SetNumberField(TEXT("limit"), 500);
+
+	TWeakObjectPtr<UKicksPlayFabSubsystem> WeakThis(this);
+	ExecutePlayFabCloudFunction(TEXT("GetProArenaTop500Leaderboard"), Params, [WeakThis](bool bOk, const TSharedPtr<FJsonObject>& ResultJson, const FString& ErrorMsg)
+	{
+		UKicksPlayFabSubsystem* Self = WeakThis.Get();
+		if (!Self)
+		{
+			return;
+		}
+
+		if (!bOk || !ResultJson.IsValid())
+		{
+			Self->OnArenaLeaderboardReceived.Broadcast(false, TArray<FKicksArenaLeaderboardEntry>(), ErrorMsg);
+			return;
+		}
+
+		TArray<FKicksArenaLeaderboardEntry> Entries;
+		const TArray<TSharedPtr<FJsonValue>>* RowsArray = nullptr;
+		if (ResultJson->TryGetArrayField(TEXT("entries"), RowsArray) && RowsArray)
+		{
+			for (const TSharedPtr<FJsonValue>& Val : *RowsArray)
+			{
+				const TSharedPtr<FJsonObject> RowObj = Val.IsValid() ? Val->AsObject() : nullptr;
+				if (!RowObj.IsValid())
+				{
+					continue;
+				}
+
+				FKicksArenaLeaderboardEntry Entry;
+				RowObj->TryGetNumberField(TEXT("rank"), Entry.Rank);
+				RowObj->TryGetStringField(TEXT("playFabId"), Entry.PlayFabId);
+				RowObj->TryGetStringField(TEXT("displayName"), Entry.DisplayName);
+				RowObj->TryGetNumberField(TEXT("wins"), Entry.ProArenaWins);
+				RowObj->TryGetNumberField(TEXT("losses"), Entry.ProArenaLosses);
+				Entries.Add(Entry);
+			}
+		}
+
+		Self->OnArenaLeaderboardReceived.Broadcast(true, Entries, FString());
+	});
+}
+
+void UKicksPlayFabSubsystem::ReportArenaMatchResultFromServer(
+	const FString& WinnerPlayFabId,
+	const FString& LoserPlayFabId,
+	const FString& EventWeekId,
+	bool bDecidedByGoldenGoal)
+{
+	const UWorld* World = GetWorld();
+	if (!World || World->GetNetMode() == NM_Client)
+	{
+		return;
+	}
+
+	if (PlayFabTitleId.IsEmpty() || AzureFunctionBaseUrl.IsEmpty())
+	{
+		UE_LOG(LogKicks, Log, TEXT("ReportArenaMatchResultFromServer (local): Week=%s Winner=%s Loser=%s GoldenGoal=%d"),
+			*EventWeekId, *WinnerPlayFabId, *LoserPlayFabId, bDecidedByGoldenGoal ? 1 : 0);
+
+		if (CachedProfile.PlayFabId == WinnerPlayFabId || CachedProfile.PlayFabId == LoserPlayFabId)
+		{
+			const bool bLocalPlayerWon = (CachedProfile.PlayFabId == WinnerPlayFabId);
+			if (CachedArenaRun.EventWeekId != EventWeekId)
+			{
+				CachedArenaRun = UKicksArenaSystem::CreateInitialWeeklyRun(EventWeekId, EKicksArenaLeague::Bronze);
+			}
+			CachedArenaRun = UKicksArenaSystem::ApplyMatchResult(CachedArenaRun, bLocalPlayerWon);
+			if (UKicksGameInstance* KicksGI = Cast<UKicksGameInstance>(GetGameInstance()))
+			{
+				KicksGI->SetCachedArenaRun(CachedArenaRun);
+			}
+			OnArenaRunUpdated.Broadcast(true, CachedArenaRun, FString());
+		}
+		return;
+	}
+
+	const TSharedPtr<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("winnerPlayFabId"), WinnerPlayFabId);
+	Body->SetStringField(TEXT("loserPlayFabId"), LoserPlayFabId);
+	Body->SetStringField(TEXT("eventWeekId"), EventWeekId);
+	Body->SetBoolField(TEXT("decidedByGoldenGoal"), bDecidedByGoldenGoal);
+
+	const FString Url = FString::Printf(TEXT("%s/api/ReportArenaMatchResult"), *AzureFunctionBaseUrl);
+	SendJsonPost(Url, Body, FString(), FString(), [](bool bOk, const TSharedPtr<FJsonObject>&, const FString& ErrorMsg)
+	{
+		if (!bOk)
+		{
+			UE_LOG(LogKicks, Warning, TEXT("Falha ao reportar partida Kicks Arena ao backend: %s"), *ErrorMsg);
+		}
+	});
 }
 
 void UKicksPlayFabSubsystem::CreateCustomMatchLobby(const FKicksCustomMatchSettings& Settings)

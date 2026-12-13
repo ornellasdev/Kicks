@@ -11,6 +11,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnKicksAthleteRecruited, bool, b
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnKicksMarketActionCompleted, bool, bSuccess, const FString&, ActionName, const FString&, Message);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnKicksMatchmakingStateChanged, bool, bIsSearching, const FString&, StatusMessage, const FString&, ServerAddress);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnKicksCustomMatchReady, bool, bSuccess, const FKicksCustomMatchSettings&, Settings, const FString&, ServerAddress);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnKicksArenaRunUpdated, bool, bSuccess, const FKicksArenaWeeklyRun&, Run, const FString&, ErrorMessage);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnKicksArenaLeaderboardReceived, bool, bSuccess, const TArray<FKicksArenaLeaderboardEntry>&, Entries, const FString&, ErrorMessage);
 
 /**
  * Subsistema de integração com Azure PlayFab (Login, Economy v2 KP/KC, MMR, Matchmaking,
@@ -42,6 +44,26 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Kicks|PlayFab|Matchmaking")
 	void CancelMatchmaking();
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Arena")
+	void RequestArenaWeeklyStatus();
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Arena")
+	void StartArenaMatchmaking(const FString& Region);
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Arena")
+	void RequestProArenaTop500Leaderboard(const FString& EventWeekId);
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Arena|Server")
+	void ReportArenaMatchResultFromServer(
+		const FString& WinnerPlayFabId,
+		const FString& LoserPlayFabId,
+		const FString& EventWeekId,
+		bool bDecidedByGoldenGoal
+	);
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Arena")
+	const FKicksArenaWeeklyRun& GetCachedArenaRun() const { return CachedArenaRun; }
 
 	UFUNCTION(BlueprintCallable, Category = "Kicks|PlayFab|CustomMatch")
 	void CreateCustomMatchLobby(const FKicksCustomMatchSettings& Settings);
@@ -82,6 +104,12 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Kicks|PlayFab")
 	FOnKicksCustomMatchReady OnCustomMatchReady;
 
+	UPROPERTY(BlueprintAssignable, Category = "Kicks|Arena")
+	FOnKicksArenaRunUpdated OnArenaRunUpdated;
+
+	UPROPERTY(BlueprintAssignable, Category = "Kicks|Arena")
+	FOnKicksArenaLeaderboardReceived OnArenaLeaderboardReceived;
+
 protected:
 	UPROPERTY(Config, EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|PlayFab|Config")
 	FString PlayFabTitleId;
@@ -95,6 +123,7 @@ private:
 	FString ClientSessionTicket;
 	FString EntityToken;
 	FKicksPlayerProfile CachedProfile;
+	FKicksArenaWeeklyRun CachedArenaRun;
 
 	void ExecutePlayFabCloudFunction(
 		const FString& FunctionName,

@@ -17,14 +17,16 @@
 
 ## 2. Prioridade e Catálogo de Modos de Jogo
 
-### Lançamento Inicial / Early Access (v1.0)
-1. **Kicks Arena (Treino e Desafios):**
+### Lançamento Inicial / Early Access (v1.0 → v1.1)
+1. **Kicks Training (Treino e Desafios):**
    - Campo livre 1v1 contra goleiro, treino de finalização com Timing, cobranças de falta/pênalti, controle de bola e desafios mecânicos com placar pessoal.
-2. **Kicks Ranked (1v1 Competitivo):**
+2. **Kicks Arena (Evento Semanal Knockouts — v1.1):**
+   - Torneio competitivo de fim de semana (**Sexta 09:00 UTC → Segunda 09:00 UTC**), com tentativa única por semana, progressão anual/semanal por ligas (`Bronze → Prata → Ouro → Elite → PRO ARENA`) e desempate por **Gol de Ouro** ([especificação completa](./13-kicks-arena-knockouts.md)).
+3. **Kicks Ranked (1v1 Competitivo):**
    - Modo principal com servidores dedicados, matchmaking por MMR/Elo e classificação global.
-3. **Custom Matches (Partidas Privadas):**
+4. **Custom Matches (Partidas Privadas):**
    - Lobbies configuráveis para amistosos, treinos fechados e campeonatos comunitários.
-4. **Kicks Ultimate (Gestão de Elenco Procedural):**
+5. **Kicks Ultimate (Gestão de Elenco Procedural):**
    - Construção, evolução e especialização do elenco procedural jogando partidas e completando objetivos — 100% livre de Pay-to-Win.
 
 ### Expansões Pós-Lançamento

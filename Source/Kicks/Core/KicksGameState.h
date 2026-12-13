@@ -87,6 +87,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Kicks|Match")
 	float GetMatchTimeSeconds() const { return MatchTimeSeconds; }
 
+	UFUNCTION(BlueprintPure, Category = "Kicks|Match")
+	bool IsGoldenGoalActive() const { return CurrentHalf == EKicksMatchHalf::GoldenGoal; }
+
 	UFUNCTION(BlueprintPure, Category = "Kicks|Match|Stats")
 	const FKicksMatchLiveStats& GetLiveStats() const { return LiveStats; }
 

@@ -62,9 +62,16 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Match")
 	float HalfTimePauseSeconds = 4.0f;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Kicks|Match|Arena")
+	bool bEnableGoldenGoalTiebreaker = false;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Match|Arena")
+	float GoldenGoalPauseSeconds = 3.5f;
+
 private:
 	FTimerHandle GoalResetTimerHandle;
 	FTimerHandle HalfTimeTimerHandle;
+	FTimerHandle GoldenGoalTimerHandle;
 	bool bMatchActorsInitialized = false;
 	bool bMatchResultReported = false;
 
@@ -77,5 +84,6 @@ private:
 	void ResetBallToCenter(AKicksGameState* KicksGS);
 	void ResetBallAfterGoal();
 	void StartSecondHalf();
+	void StartGoldenGoal();
 	void ReportFinalMatchResultToPlayFab(const AKicksGameState* KicksGS);
 };

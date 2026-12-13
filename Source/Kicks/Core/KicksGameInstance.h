@@ -45,6 +45,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Kicks|Roster")
 	TArray<FKicksProceduralAthleteRecord> GetLocalRosterCache() const { return LocalRosterCache; }
 
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Arena")
+	void SetCachedArenaRun(const FKicksArenaWeeklyRun& NewRun) { CachedArenaRun = NewRun; }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Arena")
+	const FKicksArenaWeeklyRun& GetCachedArenaRun() const { return CachedArenaRun; }
+
 protected:
 	UPROPERTY(BlueprintReadOnly, Category = "Kicks|Session")
 	EKicksMatchType ActiveMatchType = EKicksMatchType::Ranked1v1;
@@ -60,4 +66,7 @@ protected:
 
 	UPROPERTY(BlueprintReadOnly, Category = "Kicks|Roster")
 	TArray<FKicksProceduralAthleteRecord> LocalRosterCache;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Kicks|Arena")
+	FKicksArenaWeeklyRun CachedArenaRun;
 };

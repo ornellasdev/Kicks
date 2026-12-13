@@ -128,6 +128,16 @@ void AKicksGameState::ResetStoppageSeconds()
 FString AKicksGameState::GetFormattedMatchClock() const
 {
 	const float SafeHalfDuration = FMath::Max(1.0f, HalfDurationSeconds);
+
+	if (CurrentHalf == EKicksMatchHalf::GoldenGoal)
+	{
+		const float GoldenElapsed = FMath::Max(0.0f, MatchTimeSeconds - (SafeHalfDuration * 2.0f));
+		const int32 TotalSeconds = FMath::Max(0, FMath::FloorToInt(GoldenElapsed));
+		const int32 Minutes = TotalSeconds / 60;
+		const int32 Seconds = TotalSeconds % 60;
+		return FString::Printf(TEXT("GG %02d:%02d"), Minutes, Seconds);
+	}
+
 	const float VirtualSeconds = (MatchTimeSeconds / SafeHalfDuration) * (45.0f * 60.0f);
 	const int32 TotalSeconds = FMath::Max(0, FMath::FloorToInt(VirtualSeconds));
 	const int32 Minutes = TotalSeconds / 60;

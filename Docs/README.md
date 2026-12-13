@@ -53,6 +53,8 @@ Documentação oficial de design do **KICKS**, um jogo de futebol competitivo de
     - Aquisição via objetivos/Ranked/Passe/Mercado/Loja, economia dupla (`KP` + `KC`) e Passe bimestral de 50 níveis.
 12. [12 — Kicks Ranked (MMR) e Ecossistema Esports](./12-ranked-mmr-e-esports.md)
     - Temporadas bimestrais, divisões/MMR, MD5 de colocação, proteção competitiva e ativação sustentável da Kicks Pro League.
+13. [13 — Kicks Arena (Modo Semanal Estilo Knockouts — v1.1)](./13-kicks-arena-knockouts.md)
+    - Renomeação do treino para Kicks Training, evento semanal Sex→Seg com tentativa única, ligas `Bronze → PRO ARENA`, Top 500 com 2 derrotas e desempate por Gol de Ouro.
 
 ---
 
