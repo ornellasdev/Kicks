@@ -31,6 +31,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Camera")
 	void SetCameraMode(EKicksCameraMode NewMode) { CameraMode = NewMode; }
 
+	UFUNCTION(BlueprintPure, Category = "Kicks|Camera")
+	EKicksCameraMode GetCameraMode() const { return CameraMode; }
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Camera|Config")
+	void SetCameraHeight(float NewHeightCm) { HeightCm = FMath::Clamp(NewHeightCm, 800.0f, 4000.0f); }
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Camera|Config")
+	void SetSidelineOffset(float NewOffsetCm) { SidelineOffsetCm = FMath::Clamp(NewOffsetCm, 1000.0f, 5000.0f); }
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Camera|Config")
+	void SetFollowInterpSpeed(float NewSpeed) { FollowInterpSpeed = FMath::Clamp(NewSpeed, 1.0f, 20.0f); }
+
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Kicks|Camera")
 	TObjectPtr<USceneComponent> RootScene;
@@ -55,6 +67,33 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Camera|Config")
 	float PitchBoundsPaddingCm = 800.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Camera|Config", meta = (ClampMin = "30.0", ClampMax = "90.0"))
+	float DefaultWideFOV = 52.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Camera|Config", meta = (ClampMin = "1200.0", ClampMax = "4500.0"))
+	float BroadcastHeightCm = 2250.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Camera|Config", meta = (ClampMin = "1500.0", ClampMax = "6000.0"))
+	float BroadcastSidelineOffsetCm = 3200.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Camera|Config", meta = (ClampMin = "0.1", ClampMax = "1.0"))
+	float BroadcastPanFactorX = 0.55f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Camera|Config", meta = (ClampMin = "30.0", ClampMax = "75.0"))
+	float BroadcastMidfieldFOV = 48.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Camera|Config", meta = (ClampMin = "25.0", ClampMax = "65.0"))
+	float BroadcastPenaltyBoxFOV = 38.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Camera|Config", meta = (ClampMin = "200.0", ClampMax = "1000.0"))
+	float ProFollowDistanceCm = 460.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Camera|Config", meta = (ClampMin = "80.0", ClampMax = "500.0"))
+	float ProHeightOffsetCm = 195.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Camera|Config", meta = (ClampMin = "40.0", ClampMax = "90.0"))
+	float ProFOV = 62.0f;
 
 	UPROPERTY(Transient)
 	TWeakObjectPtr<AActor> PrimaryTarget;

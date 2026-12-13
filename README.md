@@ -53,4 +53,5 @@
 - [x] **v0.7 (Base C++)** — Partida completa 11v11 offline (cronômetro `2×5 min` + acréscimos, auto-spawn 11v11, arbitragem `AKicksRefereeManager` e HUD/Radar base)
 - [x] **v0.8 (Base C++)** — Multiplayer online 1v1 em servidores dedicados 60 Hz (`KicksServer.Target.cs`, `AKicksPlayerState`, `Server_*` RPCs, `NetMulticast` e compensação de Timing)
 - [x] **v0.9 (Base C++ & Backend)** — `UKicksPlayFabSubsystem`, `UKicksGameInstance`, Ranked MMR/Elo (`UKicksRankedSystem`), Gerador Procedural + Cap (`UKicksAthleteGenerator`), Migration SQL Supabase (`UNIQUE dna_hash`) e Azure Functions
-- [ ] **v1.0** — Early Access (PC/Steam): Modo Espectador (*Broadcast*), Sistema de Replays e polimento final de produção
+- [x] **v1.0 (Base C++ — Early Access & Ferramentas Esports)** — `AKicksCameraRig` (`CompetitiveWide`, `Broadcast` com zoom dinâmico, `ProThirdPerson`), `AKicksSpectatorController`, Replay data-driven `UKicksReplaySubsystem` (30 Hz ring buffer + interpolação slow-motion), estatísticas ao vivo (`FKicksMatchLiveStats`) e reporte automático `FullTime -> PlayFab`
+- [ ] **v2.0** — **Kicks Clubs** (`AKicksProPlayerController`, partidas 11v11 com até 22 jogadores humanos e controle individual de atleta)

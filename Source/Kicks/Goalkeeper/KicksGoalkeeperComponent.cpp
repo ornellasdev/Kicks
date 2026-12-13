@@ -402,6 +402,14 @@ bool UKicksGoalkeeperComponent::TryExecuteSave(
 	SaveCooldownRemaining = 0.45f;
 	bHasPendingDive = false;
 
+	if (const UWorld* World = GetWorld())
+	{
+		if (AKicksGameState* KicksGS = World->GetGameState<AKicksGameState>())
+		{
+			KicksGS->RecordTeamSave(GK->GetTeamSide());
+		}
+	}
+
 	if (IncomingSpeed <= CatchSpeedLimit)
 	{
 		Ball->SetControlledVelocity(FVector::ZeroVector, GK);

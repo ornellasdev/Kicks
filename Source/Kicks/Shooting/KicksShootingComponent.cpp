@@ -284,6 +284,15 @@ void UKicksShootingComponent::ExecuteShot(const FKicksShotRequest& Request)
 
 	const FVector LaunchVelocity = (FinalDir * HorizontalSpeed) + FVector(0.0f, 0.0f, LoftSpeedZ);
 	MatchBall->ApplyKickImpulse(LaunchVelocity, SpinRad, Athlete, 0.25f, true);
+
+	if (const UWorld* World = GetWorld())
+	{
+		if (AKicksGameState* KicksGS = World->GetGameState<AKicksGameState>())
+		{
+			KicksGS->RecordTeamShot(Athlete->GetTeamSide());
+		}
+	}
+
 	Multicast_OnShotExecuted(Request.ShotType, Request.TimingResult, Power01);
 }
 

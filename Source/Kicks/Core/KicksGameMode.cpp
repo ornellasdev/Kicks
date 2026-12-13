@@ -7,11 +7,13 @@
 #include "Core/KicksGameState.h"
 #include "Core/KicksPlayerState.h"
 #include "Core/KicksTypes.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Goalkeeper/KicksGoalkeeperComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Match/KicksGoalVolume.h"
 #include "Match/KicksRefereeManager.h"
+#include "Networking/KicksPlayFabSubsystem.h"
 #include "Tactics/KicksTeamManager.h"
 #include "TimerManager.h"
 
@@ -174,6 +176,14 @@ void AKicksGameMode::Tick(float DeltaTime)
 
 	KicksGS->AdvanceMatchClock(DeltaTime);
 
+	if (const AKicksBall* MatchBall = KicksGS->GetMatchBall())
+	{
+		if (const AKicksAthleteCharacter* ControllingAthlete = MatchBall->GetCurrentControllerAthlete())
+		{
+			KicksGS->AccumulatePossessionSample(ControllingAthlete->GetTeamSide(), DeltaTime);
+		}
+	}
+
 	const float HalfLen = KicksGS->GetHalfDurationSeconds();
 	const float Stoppage = KicksGS->GetAddedStoppageSeconds();
 	const float Elapsed = KicksGS->GetMatchTimeSeconds();
@@ -199,6 +209,7 @@ void AKicksGameMode::Tick(float DeltaTime)
 	else if (KicksGS->GetCurrentHalf() == EKicksMatchHalf::SecondHalf && Elapsed >= ((HalfLen * 2.0f) + Stoppage))
 	{
 		KicksGS->SetMatchPhase(EKicksMatchPhase::FullTime);
+		ReportFinalMatchResultToPlayFab(KicksGS);
 	}
 }
 
@@ -526,4 +537,51 @@ void AKicksGameMode::StartSecondHalf()
 	PositionTeamsForKickoff();
 	KicksGS->SetMatchClockState(KicksGS->GetHalfDurationSeconds(), EKicksMatchHalf::SecondHalf);
 	KicksGS->SetMatchPhase(EKicksMatchPhase::Playing);
+}
+
+void AKicksGameMode::ReportFinalMatchResultToPlayFab(const AKicksGameState* KicksGS)
+{
+	if (!HasAuthority() || bMatchResultReported || !KicksGS)
+	{
+		return;
+	}
+
+	bMatchResultReported = true;
+
+	FString HomePlayFabId;
+	FString AwayPlayFabId;
+
+	for (APlayerState* PS : KicksGS->PlayerArray)
+	{
+		if (const AKicksPlayerState* KicksPS = Cast<AKicksPlayerState>(PS))
+		{
+			if (KicksPS->GetAssignedTeamSide() == EKicksTeamSide::Home && HomePlayFabId.IsEmpty())
+			{
+				HomePlayFabId = KicksPS->GetKicksAccountId();
+			}
+			else if (KicksPS->GetAssignedTeamSide() == EKicksTeamSide::Away && AwayPlayFabId.IsEmpty())
+			{
+				AwayPlayFabId = KicksPS->GetKicksAccountId();
+			}
+		}
+	}
+
+	if (HomePlayFabId.IsEmpty() || AwayPlayFabId.IsEmpty())
+	{
+		return;
+	}
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UKicksPlayFabSubsystem* PlayFabSub = GI->GetSubsystem<UKicksPlayFabSubsystem>())
+		{
+			PlayFabSub->ReportMatchResultFromServer(
+				HomePlayFabId,
+				AwayPlayFabId,
+				KicksGS->GetHomeScore(),
+				KicksGS->GetAwayScore(),
+				false
+			);
+		}
+	}
 }

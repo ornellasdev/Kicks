@@ -193,8 +193,10 @@ void UKicksPassingComponent::ExecutePass(const FKicksPassRequest& Request)
 
 	if (const UWorld* World = GetWorld())
 	{
-		if (const AKicksGameState* KicksGS = World->GetGameState<AKicksGameState>())
+		if (AKicksGameState* KicksGS = World->GetGameState<AKicksGameState>())
 		{
+			KicksGS->RecordTeamPass(Athlete->GetTeamSide());
+
 			if (AKicksRefereeManager* Referee = KicksGS->GetRefereeManager())
 			{
 				Referee->SnapshotOffsideStateOnPass(Athlete);

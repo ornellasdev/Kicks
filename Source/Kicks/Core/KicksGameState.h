@@ -15,6 +15,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnKicksGoalScored, EKicksTeamSide,
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnKicksMatchClockUpdated, float, ElapsedSeconds, EKicksMatchHalf, CurrentHalf, float, AddedStoppageSeconds);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnKicksMatchPhaseChanged, EKicksMatchPhase, NewPhase);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnKicksMatchBallChanged, AKicksBall*, NewBall);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnKicksLiveStatsUpdated, const FKicksMatchLiveStats&, LiveStats);
 
 UCLASS()
 class KICKS_API AKicksGameState : public AGameStateBase
@@ -86,6 +87,20 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Kicks|Match")
 	float GetMatchTimeSeconds() const { return MatchTimeSeconds; }
 
+	UFUNCTION(BlueprintPure, Category = "Kicks|Match|Stats")
+	const FKicksMatchLiveStats& GetLiveStats() const { return LiveStats; }
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Match|Stats")
+	void RecordTeamShot(EKicksTeamSide TeamSide);
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Match|Stats")
+	void RecordTeamPass(EKicksTeamSide TeamSide);
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Match|Stats")
+	void RecordTeamSave(EKicksTeamSide TeamSide);
+
+	void AccumulatePossessionSample(EKicksTeamSide ControllingTeam, float DeltaTime);
+
 	UPROPERTY(BlueprintAssignable, Category = "Kicks|Match")
 	FOnKicksScoreChanged OnScoreChanged;
 
@@ -100,6 +115,9 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Kicks|Match")
 	FOnKicksMatchBallChanged OnMatchBallChanged;
+
+	UPROPERTY(BlueprintAssignable, Category = "Kicks|Match|Stats")
+	FOnKicksLiveStatsUpdated OnLiveStatsUpdated;
 
 protected:
 	UPROPERTY(ReplicatedUsing = OnRep_MatchBall, BlueprintReadOnly, Category = "Kicks|Match")
@@ -135,6 +153,9 @@ protected:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Match")
 	float AddedStoppageSeconds = 0.0f;
 
+	UPROPERTY(ReplicatedUsing = OnRep_LiveStats, BlueprintReadOnly, Category = "Kicks|Match|Stats")
+	FKicksMatchLiveStats LiveStats;
+
 	UFUNCTION()
 	void OnRep_Score();
 
@@ -143,4 +164,12 @@ protected:
 
 	UFUNCTION()
 	void OnRep_MatchBall();
+
+	UFUNCTION()
+	void OnRep_LiveStats();
+
+private:
+	float HomePossessionAccumSec = 0.0f;
+	float AwayPossessionAccumSec = 0.0f;
+	float PossessionSyncAccumulator = 0.0f;
 };

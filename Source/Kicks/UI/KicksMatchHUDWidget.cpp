@@ -19,6 +19,7 @@ void UKicksMatchHUDWidget::NativeConstruct()
 			KicksGS->OnGoalScored.AddDynamic(this, &UKicksMatchHUDWidget::HandleGoalScored);
 			KicksGS->OnMatchClockUpdated.AddDynamic(this, &UKicksMatchHUDWidget::HandleClockUpdated);
 			KicksGS->OnMatchPhaseChanged.AddDynamic(this, &UKicksMatchHUDWidget::HandleMatchPhaseChanged);
+			KicksGS->OnLiveStatsUpdated.AddDynamic(this, &UKicksMatchHUDWidget::HandleLiveStatsUpdated);
 
 			if (AKicksRefereeManager* Referee = KicksGS->GetRefereeManager())
 			{
@@ -29,6 +30,7 @@ void UKicksMatchHUDWidget::NativeConstruct()
 			BP_OnScoreUpdated(KicksGS->GetHomeScore(), KicksGS->GetAwayScore());
 			BP_OnClockUpdated(KicksGS->GetFormattedMatchClock(), KicksGS->GetCurrentHalf(), KicksGS->GetAddedStoppageSeconds());
 			BP_OnMatchPhaseChanged(KicksGS->GetMatchPhase());
+			BP_OnLiveStatsUpdated(KicksGS->GetLiveStats());
 		}
 	}
 }
@@ -41,6 +43,7 @@ void UKicksMatchHUDWidget::NativeDestruct()
 		KicksGS->OnGoalScored.RemoveDynamic(this, &UKicksMatchHUDWidget::HandleGoalScored);
 		KicksGS->OnMatchClockUpdated.RemoveDynamic(this, &UKicksMatchHUDWidget::HandleClockUpdated);
 		KicksGS->OnMatchPhaseChanged.RemoveDynamic(this, &UKicksMatchHUDWidget::HandleMatchPhaseChanged);
+		KicksGS->OnLiveStatsUpdated.RemoveDynamic(this, &UKicksMatchHUDWidget::HandleLiveStatsUpdated);
 	}
 
 	if (AKicksRefereeManager* Referee = CachedRefereeManager.Get())
@@ -98,4 +101,9 @@ void UKicksMatchHUDWidget::HandleMatchPhaseChanged(EKicksMatchPhase NewPhase)
 void UKicksMatchHUDWidget::HandleRefereeWhistle(const FKicksRefereeCall& Call)
 {
 	BP_OnRefereeCall(Call);
+}
+
+void UKicksMatchHUDWidget::HandleLiveStatsUpdated(const FKicksMatchLiveStats& LiveStats)
+{
+	BP_OnLiveStatsUpdated(LiveStats);
 }

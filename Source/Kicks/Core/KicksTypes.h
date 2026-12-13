@@ -625,6 +625,72 @@ struct KICKS_API FKicksMarketListing
 	EKicksFieldRole PrimaryRole = EKicksFieldRole::ST;
 };
 
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksReplayActorSample
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Replay")
+	FVector Location = FVector::ZeroVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Replay")
+	FRotator Rotation = FRotator::ZeroRotator;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Replay")
+	EKicksTeamSide TeamSide = EKicksTeamSide::None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Replay")
+	int32 SlotIndex = -1;
+};
+
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksReplayFrame
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Replay")
+	float MatchTimeSeconds = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Replay")
+	FVector BallLocation = FVector::ZeroVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Replay")
+	FRotator BallRotation = FRotator::ZeroRotator;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Replay")
+	TArray<FKicksReplayActorSample> Athletes;
+};
+
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksMatchLiveStats
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Match|Stats")
+	float HomePossessionPercent = 50.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Match|Stats")
+	float AwayPossessionPercent = 50.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Match|Stats")
+	int32 HomeShots = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Match|Stats")
+	int32 AwayShots = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Match|Stats")
+	int32 HomePasses = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Match|Stats")
+	int32 AwayPasses = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Match|Stats")
+	int32 HomeSaves = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Match|Stats")
+	int32 AwaySaves = 0;
+};
+
 /**
  * Dimensões oficiais do campo em centímetros (1 UU = 1 cm).
  */

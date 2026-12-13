@@ -25,6 +25,7 @@ void AKicksGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AKicksGameState, CurrentHalf);
 	DOREPLIFETIME(AKicksGameState, HalfDurationSeconds);
 	DOREPLIFETIME(AKicksGameState, AddedStoppageSeconds);
+	DOREPLIFETIME(AKicksGameState, LiveStats);
 }
 
 void AKicksGameState::SetMatchPhase(EKicksMatchPhase NewPhase)
@@ -171,4 +172,122 @@ void AKicksGameState::OnRep_MatchPhase()
 void AKicksGameState::OnRep_MatchBall()
 {
 	OnMatchBallChanged.Broadcast(MatchBall);
+}
+
+void AKicksGameState::RecordTeamShot(EKicksTeamSide TeamSide)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (TeamSide == EKicksTeamSide::Home)
+	{
+		++LiveStats.HomeShots;
+	}
+	else if (TeamSide == EKicksTeamSide::Away)
+	{
+		++LiveStats.AwayShots;
+	}
+	else
+	{
+		return;
+	}
+
+	OnLiveStatsUpdated.Broadcast(LiveStats);
+}
+
+void AKicksGameState::RecordTeamPass(EKicksTeamSide TeamSide)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (TeamSide == EKicksTeamSide::Home)
+	{
+		++LiveStats.HomePasses;
+	}
+	else if (TeamSide == EKicksTeamSide::Away)
+	{
+		++LiveStats.AwayPasses;
+	}
+	else
+	{
+		return;
+	}
+
+	OnLiveStatsUpdated.Broadcast(LiveStats);
+}
+
+void AKicksGameState::RecordTeamSave(EKicksTeamSide TeamSide)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (TeamSide == EKicksTeamSide::Home)
+	{
+		++LiveStats.HomeSaves;
+	}
+	else if (TeamSide == EKicksTeamSide::Away)
+	{
+		++LiveStats.AwaySaves;
+	}
+	else
+	{
+		return;
+	}
+
+	OnLiveStatsUpdated.Broadcast(LiveStats);
+}
+
+void AKicksGameState::AccumulatePossessionSample(EKicksTeamSide ControllingTeam, float DeltaTime)
+{
+	if (!HasAuthority() || DeltaTime <= 0.0f)
+	{
+		return;
+	}
+
+	if (ControllingTeam == EKicksTeamSide::Home)
+	{
+		HomePossessionAccumSec += DeltaTime;
+	}
+	else if (ControllingTeam == EKicksTeamSide::Away)
+	{
+		AwayPossessionAccumSec += DeltaTime;
+	}
+	else
+	{
+		return;
+	}
+
+	PossessionSyncAccumulator += DeltaTime;
+	if (PossessionSyncAccumulator < 0.5f)
+	{
+		return;
+	}
+	PossessionSyncAccumulator = 0.0f;
+
+	const float TotalPossession = HomePossessionAccumSec + AwayPossessionAccumSec;
+	if (TotalPossession <= KINDA_SMALL_NUMBER)
+	{
+		return;
+	}
+
+	const float NewHomePct = FMath::RoundToFloat((HomePossessionAccumSec / TotalPossession) * 1000.0f) * 0.1f;
+	const float NewAwayPct = FMath::Max(0.0f, 100.0f - NewHomePct);
+
+	if (FMath::Abs(NewHomePct - LiveStats.HomePossessionPercent) >= 0.5f)
+	{
+		LiveStats.HomePossessionPercent = NewHomePct;
+		LiveStats.AwayPossessionPercent = NewAwayPct;
+		OnLiveStatsUpdated.Broadcast(LiveStats);
+	}
+}
+
+void AKicksGameState::OnRep_LiveStats()
+{
+	OnLiveStatsUpdated.Broadcast(LiveStats);
 }

@@ -66,6 +66,7 @@ private:
 	FTimerHandle GoalResetTimerHandle;
 	FTimerHandle HalfTimeTimerHandle;
 	bool bMatchActorsInitialized = false;
+	bool bMatchResultReported = false;
 
 	void EnsureMatchActorsInitialized();
 	void SpawnGoalVolumesIfNeeded();
@@ -76,4 +77,5 @@ private:
 	void ResetBallToCenter(AKicksGameState* KicksGS);
 	void ResetBallAfterGoal();
 	void StartSecondHalf();
+	void ReportFinalMatchResultToPlayFab(const AKicksGameState* KicksGS);
 };

@@ -44,6 +44,9 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category = "Kicks|UI|Events")
 	void BP_OnMatchPhaseChanged(EKicksMatchPhase NewPhase);
 
+	UFUNCTION(BlueprintImplementableEvent, Category = "Kicks|UI|Events")
+	void BP_OnLiveStatsUpdated(const FKicksMatchLiveStats& LiveStats);
+
 private:
 	TWeakObjectPtr<AKicksGameState> CachedGameState;
 	TWeakObjectPtr<AKicksRefereeManager> CachedRefereeManager;
@@ -62,4 +65,7 @@ private:
 
 	UFUNCTION()
 	void HandleRefereeWhistle(const FKicksRefereeCall& Call);
+
+	UFUNCTION()
+	void HandleLiveStatsUpdated(const FKicksMatchLiveStats& LiveStats);
 };
