@@ -1,4 +1,5 @@
 #include "Core/KicksTrainingGameMode.h"
+#include "Kicks.h"
 #include "Ball/KicksBall.h"
 #include "Ball/KicksBallControlComponent.h"
 #include "Characters/KicksAthleteCharacter.h"
@@ -110,6 +111,7 @@ void AKicksTrainingGameMode::Tick(float DeltaTime)
 
 	if (bOutOfPitch)
 	{
+		UE_LOG(LogKicks, Log, TEXT("Treino: bola para fora em (%.0f, %.0f)"), BallLoc.X, BallLoc.Y);
 		if (ChallengeComponent)
 		{
 			ChallengeComponent->NotifyAttemptMissed(TEXT("Bola para fora!"));
@@ -132,6 +134,8 @@ void AKicksTrainingGameMode::RegisterGoalScored(EKicksTeamSide ScoringTeam, AKic
 	{
 		return;
 	}
+
+	UE_LOG(LogKicks, Log, TEXT("Treino: GOL de %s"), Scorer ? *Scorer->GetAthleteDisplayName() : TEXT("(desconhecido)"));
 
 	if (ChallengeComponent)
 	{
@@ -183,6 +187,8 @@ void AKicksTrainingGameMode::ResetTrainingDrill(bool bRestoreFullStamina)
 	const EKicksTrainingMode Mode = ChallengeComponent
 		? ChallengeComponent->GetSessionStats().ActiveMode
 		: InitialTrainingMode;
+
+	UE_LOG(LogKicks, Log, TEXT("Treino: reset do drill (modo=%s)"), *UEnum::GetValueAsString(Mode));
 
 	FVector AttackerLoc(KicksPitchConstants::HalfLengthCm - 2400.0f, 0.0f, 92.0f);
 	FVector BallLoc(KicksPitchConstants::HalfLengthCm - 2305.0f, 0.0f, KicksPitchConstants::BallRadiusCm + 2.0f);
@@ -421,6 +427,8 @@ void AKicksTrainingGameMode::HandleGoalkeeperSave(EKicksSaveResult SaveResult, f
 	{
 		return;
 	}
+
+	UE_LOG(LogKicks, Log, TEXT("Treino: defesa do goleiro (%s) com a bola a %.0f cm/s"), *UEnum::GetValueAsString(SaveResult), IncomingBallSpeed);
 
 	const FString SaveLabel = (SaveResult == EKicksSaveResult::Caught)
 		? TEXT("Defesa firme do goleiro!")

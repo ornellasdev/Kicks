@@ -1,4 +1,5 @@
 #include "Ball/KicksBallControlComponent.h"
+#include "Kicks.h"
 #include "Ball/KicksBall.h"
 #include "Characters/KicksAthleteCharacter.h"
 #include "Characters/KicksAttributeComponent.h"
@@ -30,6 +31,10 @@ void UKicksBallControlComponent::SetShielding(bool bNewShielding)
 void UKicksBallControlComponent::ReleaseBallControl()
 {
 	AKicksAthleteCharacter* Athlete = Cast<AKicksAthleteCharacter>(GetOwner());
+	if (bHasBallControl)
+	{
+		UE_LOG(LogKicks, Verbose, TEXT("Posse: %s perdeu/soltou a bola"), Athlete ? *Athlete->GetAthleteDisplayName() : TEXT("?"));
+	}
 	if (ControlledBall.IsValid())
 	{
 		ControlledBall->ReleaseControl(Athlete);
@@ -109,6 +114,7 @@ void UKicksBallControlComponent::HandleFirstTouchAcquire(AKicksAthleteCharacter*
 {
 	bHasBallControl = true;
 	ControlledBall = Ball;
+	UE_LOG(LogKicks, Verbose, TEXT("Posse: %s dominou a bola"), *Athlete->GetAthleteDisplayName());
 
 	const UKicksAttributeComponent* AttrComp = Athlete->GetAttributeComponent();
 	const UKicksMovementComponent* MoveComp = Athlete->GetKicksMovement();

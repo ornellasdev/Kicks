@@ -1,4 +1,5 @@
 #include "Shooting/KicksShootingComponent.h"
+#include "Kicks.h"
 #include "Ball/KicksBall.h"
 #include "Ball/KicksBallControlComponent.h"
 #include "Characters/KicksAthleteCharacter.h"
@@ -130,6 +131,14 @@ void UKicksShootingComponent::CancelShot()
 	bTimingAttempted = false;
 	PendingTimingResult = EKicksTimingResult::None;
 	OnShotChargeChanged.Broadcast(0.0f, false);
+}
+
+float UKicksShootingComponent::GetPerfectTimingHalfWindowSec() const
+{
+	const AKicksAthleteCharacter* Athlete = Cast<AKicksAthleteCharacter>(GetOwner());
+	const UKicksAttributeComponent* AttrComp = Athlete ? Athlete->GetAttributeComponent() : nullptr;
+	const bool bColdBlooded = AttrComp && AttrComp->HasPlayStyle(EKicksPlayStyle::ColdBlooded);
+	return bColdBlooded ? ColdBloodedPerfectHalfWindowSec : PerfectTimingHalfWindowSec;
 }
 
 void UKicksShootingComponent::EvaluateSecondTapTiming(float HalfRttCompensationSec)
@@ -284,6 +293,14 @@ void UKicksShootingComponent::ExecuteShot(const FKicksShotRequest& Request)
 
 	const FVector LaunchVelocity = (FinalDir * HorizontalSpeed) + FVector(0.0f, 0.0f, LoftSpeedZ);
 	MatchBall->ApplyKickImpulse(LaunchVelocity, SpinRad, Athlete, 0.25f, true);
+
+	UE_LOG(LogKicks, Log, TEXT("Chute: %s tipo=%s timing=%s forca=%.2f velocidade=%.0f cm/s erro=%.1f graus"),
+		*Athlete->GetAthleteDisplayName(),
+		*UEnum::GetValueAsString(Request.ShotType),
+		*UEnum::GetValueAsString(Request.TimingResult),
+		Power01,
+		LaunchVelocity.Size(),
+		YawErrorDeg);
 
 	if (const UWorld* World = GetWorld())
 	{
