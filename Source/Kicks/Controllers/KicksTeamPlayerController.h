@@ -66,6 +66,12 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Input")
 	TObjectPtr<UInputAction> CancelAction;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Input")
+	TObjectPtr<UInputAction> SkillStickAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Input")
+	TObjectPtr<UInputAction> FlickUpAction;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Camera")
 	TSubclassOf<AKicksCameraRig> CameraRigClass;
 
@@ -93,9 +99,13 @@ private:
 	void HandleChipModStarted(const FInputActionValue& Value);
 	void HandleChipModCompleted(const FInputActionValue& Value);
 	void HandleCancelAction(const FInputActionValue& Value);
+	void HandleSkillStickTriggered(const FInputActionValue& Value);
+	void HandleSkillStickCompleted(const FInputActionValue& Value);
+	void HandleFlickUpStarted(const FInputActionValue& Value);
 	void InitializeCameraRig();
 	void RefreshCameraTargets();
 
+	bool bSprintHeld = false;
 	bool bFinesseModifierHeld = false;
 	bool bChipModifierHeld = false;
 };

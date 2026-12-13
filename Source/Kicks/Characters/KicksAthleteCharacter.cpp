@@ -1,7 +1,12 @@
 #include "Characters/KicksAthleteCharacter.h"
+#include "Ball/KicksBall.h"
 #include "Ball/KicksBallControlComponent.h"
 #include "Characters/KicksAttributeComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Core/KicksGameState.h"
+#include "Defending/KicksDefendingComponent.h"
+#include "Dribbling/KicksDribblingComponent.h"
+#include "Engine/World.h"
 #include "Movement/KicksMovementComponent.h"
 #include "Movement/KicksStaminaComponent.h"
 #include "Net/UnrealNetwork.h"
@@ -26,6 +31,8 @@ AKicksAthleteCharacter::AKicksAthleteCharacter(const FObjectInitializer& ObjectI
 	BallControlComponent = CreateDefaultSubobject<UKicksBallControlComponent>(TEXT("BallControlComponent"));
 	PassingComponent = CreateDefaultSubobject<UKicksPassingComponent>(TEXT("PassingComponent"));
 	ShootingComponent = CreateDefaultSubobject<UKicksShootingComponent>(TEXT("ShootingComponent"));
+	DribblingComponent = CreateDefaultSubobject<UKicksDribblingComponent>(TEXT("DribblingComponent"));
+	DefendingComponent = CreateDefaultSubobject<UKicksDefendingComponent>(TEXT("DefendingComponent"));
 }
 
 void AKicksAthleteCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -81,6 +88,12 @@ void AKicksAthleteCharacter::BeginPassIntent(EKicksPassType PassType)
 	if (ShootingComponent && ShootingComponent->IsChargingOrWindingUp())
 	{
 		ShootingComponent->CancelShot();
+		if (PassType == EKicksPassType::Short && HasBallControl() && DribblingComponent
+			&& DribblingComponent->CanPerformSkillMove(EKicksSkillMoveType::FakeShotStop))
+		{
+			DribblingComponent->TriggerFakeShotStop();
+			return;
+		}
 	}
 	if (PassingComponent)
 	{
@@ -126,6 +139,58 @@ void AKicksAthleteCharacter::CancelActionIntent()
 	{
 		ShootingComponent->CancelShot();
 	}
+	if (DribblingComponent)
+	{
+		DribblingComponent->CancelSkillMove();
+	}
+}
+
+void AKicksAthleteCharacter::ApplySkillStickIntent(const FVector2D& WorldStickAxis, bool bL1Held, bool bSprintHeld)
+{
+	if (DribblingComponent)
+	{
+		DribblingComponent->ProcessSkillStickInput(WorldStickAxis, bL1Held, bSprintHeld);
+	}
+}
+
+void AKicksAthleteCharacter::ResetSkillStickIntent()
+{
+	if (DribblingComponent)
+	{
+		DribblingComponent->ResetStickNeutral();
+	}
+}
+
+void AKicksAthleteCharacter::TriggerFlickUpIntent()
+{
+	if (DribblingComponent)
+	{
+		DribblingComponent->TriggerFlickUp();
+	}
+}
+
+void AKicksAthleteCharacter::SetJockeyIntent(bool bWantsJockey)
+{
+	if (DefendingComponent)
+	{
+		DefendingComponent->SetJockeying(bWantsJockey);
+	}
+}
+
+void AKicksAthleteCharacter::PerformStandingTackleIntent()
+{
+	if (DefendingComponent)
+	{
+		DefendingComponent->PerformStandingTackle();
+	}
+}
+
+void AKicksAthleteCharacter::PerformSlidingTackleIntent()
+{
+	if (DefendingComponent)
+	{
+		DefendingComponent->PerformSlidingTackle();
+	}
 }
 
 UKicksMovementComponent* AKicksAthleteCharacter::GetKicksMovement() const
@@ -141,4 +206,29 @@ bool AKicksAthleteCharacter::HasBallControl() const
 bool AKicksAthleteCharacter::IsShielding() const
 {
 	return BallControlComponent ? BallControlComponent->IsShielding() : false;
+}
+
+bool AKicksAthleteCharacter::IsInOffensiveActionRange() const
+{
+	if (HasBallControl())
+	{
+		return true;
+	}
+
+	if (const UWorld* World = GetWorld())
+	{
+		if (const AKicksGameState* KicksGS = World->GetGameState<AKicksGameState>())
+		{
+			if (const AKicksBall* MatchBall = KicksGS->GetMatchBall())
+			{
+				const FVector AthleteLoc = GetActorLocation();
+				const FVector BallLoc = MatchBall->GetActorLocation();
+				const float Dist2D = FVector::Dist2D(AthleteLoc, BallLoc);
+				const float HeightDelta = FMath::Abs(BallLoc.Z - AthleteLoc.Z);
+				return Dist2D <= 150.0f && HeightDelta <= 125.0f && MatchBall->CanBeControlledBy(this);
+			}
+		}
+	}
+
+	return false;
 }

@@ -7,6 +7,8 @@
 
 class UKicksAttributeComponent;
 class UKicksBallControlComponent;
+class UKicksDefendingComponent;
+class UKicksDribblingComponent;
 class UKicksMovementComponent;
 class UKicksPassingComponent;
 class UKicksShootingComponent;
@@ -51,6 +53,24 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Input")
 	void CancelActionIntent();
 
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Input")
+	void ApplySkillStickIntent(const FVector2D& WorldStickAxis, bool bL1Held, bool bSprintHeld);
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Input")
+	void ResetSkillStickIntent();
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Input")
+	void TriggerFlickUpIntent();
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Input")
+	void SetJockeyIntent(bool bWantsJockey);
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Input")
+	void PerformStandingTackleIntent();
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Input")
+	void PerformSlidingTackleIntent();
+
 	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
 	UKicksMovementComponent* GetKicksMovement() const;
 
@@ -70,6 +90,12 @@ public:
 	UKicksShootingComponent* GetShootingComponent() const { return ShootingComponent; }
 
 	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
+	UKicksDribblingComponent* GetDribblingComponent() const { return DribblingComponent; }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
+	UKicksDefendingComponent* GetDefendingComponent() const { return DefendingComponent; }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
 	EKicksTeamSide GetTeamSide() const { return TeamSide; }
 
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete")
@@ -83,6 +109,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
 	bool IsShielding() const;
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
+	bool IsInOffensiveActionRange() const;
 
 protected:
 	UPROPERTY(EditAnywhere, Replicated, BlueprintReadOnly, Category = "Kicks|Athlete")
@@ -102,6 +131,12 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Kicks|Components")
 	TObjectPtr<UKicksShootingComponent> ShootingComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Kicks|Components")
+	TObjectPtr<UKicksDribblingComponent> DribblingComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Kicks|Components")
+	TObjectPtr<UKicksDefendingComponent> DefendingComponent;
 
 private:
 	FVector LastMoveIntentWorld = FVector::ZeroVector;

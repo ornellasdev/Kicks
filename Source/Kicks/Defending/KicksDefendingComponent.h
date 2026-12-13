@@ -1,0 +1,103 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "Core/KicksTypes.h"
+#include "KicksDefendingComponent.generated.h"
+
+class AKicksAthleteCharacter;
+class AKicksBall;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnKicksTackleExecuted, EKicksTackleType, TackleType, bool, bWonBall);
+
+/**
+ * Sistema defensivo 100% manual do KICKS:
+ * - Contenção / Jockey (L2/LT): postura baixa orientada para a bola sem roubo automático.
+ * - Desarme em pé (O/B): bote direcional com janela real de recuperação se errar.
+ * - Carrinho (Quadrado/X): deslize direcional de longo alcance e alto risco.
+ */
+UCLASS(ClassGroup = (Kicks), meta = (BlueprintSpawnableComponent))
+class KICKS_API UKicksDefendingComponent : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UKicksDefendingComponent();
+
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Defending")
+	void SetJockeying(bool bNewJockeying);
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Defending")
+	void PerformStandingTackle();
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Defending")
+	void PerformSlidingTackle();
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Defending")
+	bool IsJockeying() const { return bIsJockeying; }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Defending")
+	EKicksDefendState GetDefendState() const { return DefendState; }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Defending")
+	bool IsDefendingActionBusy() const { return DefendState != EKicksDefendState::Idle; }
+
+	UPROPERTY(BlueprintAssignable, Category = "Kicks|Defending")
+	FOnKicksTackleExecuted OnTackleExecuted;
+
+protected:
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Defending")
+	bool bIsJockeying = false;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Defending")
+	EKicksDefendState DefendState = EKicksDefendState::Idle;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Standing")
+	float StandTackleReachCm = 130.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Standing")
+	float StandTackleRecoverySec = 0.42f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Standing")
+	float StandTackleStaminaCost = 7.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Standing")
+	float StandTackleFatigueCost = 0.6f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Sliding")
+	float SlideTackleReachCm = 175.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Sliding")
+	float SlideDurationSec = 0.32f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Sliding")
+	float SlideSpeedCmPerSec = 980.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Sliding")
+	float SlideRecoverySec = 0.65f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Sliding")
+	float SlideStaminaCost = 14.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Sliding")
+	float SlideFatigueCost = 1.6f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Config")
+	float TackleConeMinDot = 0.35f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Config")
+	float JockeyRotationSpeed = 12.0f;
+
+private:
+	float StateTimerRemaining = 0.0f;
+	FVector SlideDirection = FVector::ForwardVector;
+	bool bSlideWonBall = false;
+
+	AKicksBall* ResolveMatchBall() const;
+	FVector ResolveManualTackleDirection(const AKicksAthleteCharacter* Athlete) const;
+	bool TryDispossessBall(AKicksAthleteCharacter* Defender, const FVector& TackleDir, float MaxReachCm, float KickImpulseSpeed);
+	void UpdateJockeyFacing(AKicksAthleteCharacter* Athlete, float DeltaTime) const;
+};

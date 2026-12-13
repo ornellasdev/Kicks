@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "Shooting/KicksShootingComponent.h"
 
 AKicksTeamPlayerController::AKicksTeamPlayerController()
 {
@@ -103,6 +104,16 @@ void AKicksTeamPlayerController::SetupInputComponent()
 		{
 			EnhancedInput->BindAction(CancelAction, ETriggerEvent::Started, this, &AKicksTeamPlayerController::HandleCancelAction);
 		}
+		if (SkillStickAction)
+		{
+			EnhancedInput->BindAction(SkillStickAction, ETriggerEvent::Triggered, this, &AKicksTeamPlayerController::HandleSkillStickTriggered);
+			EnhancedInput->BindAction(SkillStickAction, ETriggerEvent::Completed, this, &AKicksTeamPlayerController::HandleSkillStickCompleted);
+			EnhancedInput->BindAction(SkillStickAction, ETriggerEvent::Canceled, this, &AKicksTeamPlayerController::HandleSkillStickCompleted);
+		}
+		if (FlickUpAction)
+		{
+			EnhancedInput->BindAction(FlickUpAction, ETriggerEvent::Started, this, &AKicksTeamPlayerController::HandleFlickUpStarted);
+		}
 	}
 }
 
@@ -112,6 +123,7 @@ void AKicksTeamPlayerController::SetActiveAthlete(AKicksAthleteCharacter* NewAth
 	{
 		ActiveAthlete->SetSprintIntent(false);
 		ActiveAthlete->SetShieldIntent(false);
+		ActiveAthlete->SetJockeyIntent(false);
 		ActiveAthlete->CancelActionIntent();
 	}
 
@@ -193,6 +205,7 @@ void AKicksTeamPlayerController::HandleMoveCompleted(const FInputActionValue& Va
 
 void AKicksTeamPlayerController::HandleSprintStarted(const FInputActionValue& Value)
 {
+	bSprintHeld = true;
 	if (ActiveAthlete)
 	{
 		ActiveAthlete->SetSprintIntent(true);
@@ -201,6 +214,7 @@ void AKicksTeamPlayerController::HandleSprintStarted(const FInputActionValue& Va
 
 void AKicksTeamPlayerController::HandleSprintCompleted(const FInputActionValue& Value)
 {
+	bSprintHeld = false;
 	if (ActiveAthlete)
 	{
 		ActiveAthlete->SetSprintIntent(false);
@@ -209,9 +223,18 @@ void AKicksTeamPlayerController::HandleSprintCompleted(const FInputActionValue& 
 
 void AKicksTeamPlayerController::HandleShieldStarted(const FInputActionValue& Value)
 {
-	if (ActiveAthlete)
+	if (!ActiveAthlete)
+	{
+		return;
+	}
+
+	if (ActiveAthlete->IsInOffensiveActionRange())
 	{
 		ActiveAthlete->SetShieldIntent(true);
+	}
+	else
+	{
+		ActiveAthlete->SetJockeyIntent(true);
 	}
 }
 
@@ -220,6 +243,7 @@ void AKicksTeamPlayerController::HandleShieldCompleted(const FInputActionValue& 
 	if (ActiveAthlete)
 	{
 		ActiveAthlete->SetShieldIntent(false);
+		ActiveAthlete->SetJockeyIntent(false);
 	}
 }
 
@@ -241,9 +265,18 @@ void AKicksTeamPlayerController::HandlePassThroughStarted(const FInputActionValu
 
 void AKicksTeamPlayerController::HandleCrossStarted(const FInputActionValue& Value)
 {
-	if (ActiveAthlete)
+	if (!ActiveAthlete)
+	{
+		return;
+	}
+
+	if (ActiveAthlete->IsInOffensiveActionRange())
 	{
 		ActiveAthlete->BeginPassIntent(EKicksPassType::Cross);
+	}
+	else
+	{
+		ActiveAthlete->PerformSlidingTackleIntent();
 	}
 }
 
@@ -262,11 +295,21 @@ void AKicksTeamPlayerController::HandleShootStarted(const FInputActionValue& Val
 		return;
 	}
 
-	const EKicksShotType ShotType = bFinesseModifierHeld
-		? EKicksShotType::Finesse
-		: (bChipModifierHeld ? EKicksShotType::Chip : EKicksShotType::Standard);
+	const UKicksShootingComponent* ShootComp = ActiveAthlete->GetShootingComponent();
+	const bool bIsChargingOrTiming = ShootComp && ShootComp->IsChargingOrWindingUp();
 
-	ActiveAthlete->BeginShotIntent(ShotType);
+	if (bIsChargingOrTiming || ActiveAthlete->IsInOffensiveActionRange())
+	{
+		const EKicksShotType ShotType = bFinesseModifierHeld
+			? EKicksShotType::Finesse
+			: (bChipModifierHeld ? EKicksShotType::Chip : EKicksShotType::Standard);
+
+		ActiveAthlete->BeginShotIntent(ShotType);
+	}
+	else
+	{
+		ActiveAthlete->PerformStandingTackleIntent();
+	}
 }
 
 void AKicksTeamPlayerController::HandleShootReleased(const FInputActionValue& Value)
@@ -302,5 +345,32 @@ void AKicksTeamPlayerController::HandleCancelAction(const FInputActionValue& Val
 	if (ActiveAthlete)
 	{
 		ActiveAthlete->CancelActionIntent();
+	}
+}
+
+void AKicksTeamPlayerController::HandleSkillStickTriggered(const FInputActionValue& Value)
+{
+	if (!ActiveAthlete || !ActiveAthlete->HasBallControl())
+	{
+		return;
+	}
+
+	const FVector2D StickAxis = Value.Get<FVector2D>();
+	ActiveAthlete->ApplySkillStickIntent(StickAxis, bChipModifierHeld, bSprintHeld);
+}
+
+void AKicksTeamPlayerController::HandleSkillStickCompleted(const FInputActionValue& Value)
+{
+	if (ActiveAthlete)
+	{
+		ActiveAthlete->ResetSkillStickIntent();
+	}
+}
+
+void AKicksTeamPlayerController::HandleFlickUpStarted(const FInputActionValue& Value)
+{
+	if (ActiveAthlete)
+	{
+		ActiveAthlete->TriggerFlickUpIntent();
 	}
 }

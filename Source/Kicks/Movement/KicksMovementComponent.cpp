@@ -23,6 +23,16 @@ void UKicksMovementComponent::SetWantsToShield(bool bNewWantsToShield)
 	bWantsToShield = bNewWantsToShield;
 }
 
+void UKicksMovementComponent::SetWantsToJockey(bool bNewWantsToJockey)
+{
+	bWantsToJockey = bNewWantsToJockey;
+}
+
+void UKicksMovementComponent::SetMovementLocked(bool bNewLocked)
+{
+	bMovementLocked = bNewLocked;
+}
+
 void UKicksMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	RefreshMovementParameters();
@@ -47,12 +57,14 @@ void UKicksMovementComponent::RefreshMovementParameters()
 	const bool bHasMovementInput = GetCurrentAcceleration().SizeSquared2D() > KINDA_SMALL_NUMBER;
 	const bool bCanSprint = StaminaComp ? StaminaComp->CanSprint() : true;
 
-	bIsActivelySprinting = bWantsToSprint && !bWantsToShield && bHasMovementInput && bCanSprint;
+	bIsActivelySprinting = bWantsToSprint && !bWantsToShield && !bWantsToJockey && !bMovementLocked && bHasMovementInput && bCanSprint;
 
 	if (StaminaComp)
 	{
 		StaminaComp->SetSprinting(bIsActivelySprinting);
 	}
+
+	bOrientRotationToMovement = !(bWantsToJockey && !bWantsToShield && !bMovementLocked);
 
 	// Fadiga acumulada reduz gradualmente a velocidade máxima de sprint (até -15% no piso de fadiga)
 	const float FatigueFactor = StaminaComp
@@ -60,7 +72,22 @@ void UKicksMovementComponent::RefreshMovementParameters()
 		: 1.0f;
 
 	const float TargetSprintSpeed = FMath::Lerp(MinSprintSpeed, MaxSprintSpeed, SprintNorm) * FatigueFactor;
-	MaxWalkSpeed = bWantsToShield ? ShieldSpeed : (bIsActivelySprinting ? TargetSprintSpeed : BaseJogSpeed);
+	if (bMovementLocked)
+	{
+		MaxWalkSpeed = LockedRecoverySpeed;
+	}
+	else if (bWantsToShield)
+	{
+		MaxWalkSpeed = ShieldSpeed;
+	}
+	else if (bWantsToJockey)
+	{
+		MaxWalkSpeed = JockeySpeed;
+	}
+	else
+	{
+		MaxWalkSpeed = bIsActivelySprinting ? TargetSprintSpeed : BaseJogSpeed;
+	}
 	MaxAcceleration = FMath::Lerp(MinAcceleration, MaxAccelerationValue, AccelNorm);
 	RotationRate = FRotator(0.0f, FMath::Lerp(MinTurnRateYaw, MaxTurnRateYaw, AgilityNorm), 0.0f);
 }

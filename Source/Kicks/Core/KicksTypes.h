@@ -73,6 +73,40 @@ enum class EKicksTimingResult : uint8
 };
 
 UENUM(BlueprintType)
+enum class EKicksSkillMoveType : uint8
+{
+	None         UMETA(DisplayName = "None"),
+	BallRoll     UMETA(DisplayName = "Ball Roll"),
+	BodyFeint    UMETA(DisplayName = "Body Feint"),
+	DragBack     UMETA(DisplayName = "Drag Back"),
+	KnockOn      UMETA(DisplayName = "Knock-On"),
+	Stepover     UMETA(DisplayName = "Stepover"),
+	HeelToHeel   UMETA(DisplayName = "Heel-to-Heel"),
+	Roulette     UMETA(DisplayName = "360 Roulette"),
+	LaCroqueta   UMETA(DisplayName = "La Croqueta"),
+	FakeShotStop UMETA(DisplayName = "Fake Shot Stop"),
+	Elastico     UMETA(DisplayName = "Elastico"),
+	McGeadySpin  UMETA(DisplayName = "McGeady Spin"),
+	FlickUp      UMETA(DisplayName = "Flick Up")
+};
+
+UENUM(BlueprintType)
+enum class EKicksTackleType : uint8
+{
+	Standing UMETA(DisplayName = "Standing Tackle"),
+	Sliding  UMETA(DisplayName = "Sliding Tackle")
+};
+
+UENUM(BlueprintType)
+enum class EKicksDefendState : uint8
+{
+	Idle           UMETA(DisplayName = "Idle"),
+	StandingTackle UMETA(DisplayName = "Standing Tackle"),
+	SlidingTackle  UMETA(DisplayName = "Sliding Tackle"),
+	Recovering     UMETA(DisplayName = "Recovering")
+};
+
+UENUM(BlueprintType)
 enum class EKicksPlayStyle : uint8
 {
 	None             UMETA(DisplayName = "None"),

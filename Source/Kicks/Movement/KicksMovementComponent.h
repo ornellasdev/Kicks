@@ -30,12 +30,30 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Kicks|Movement")
 	bool IsShielding() const { return bWantsToShield; }
 
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Movement")
+	void SetWantsToJockey(bool bNewWantsToJockey);
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Movement")
+	bool IsJockeying() const { return bWantsToJockey; }
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Movement")
+	void SetMovementLocked(bool bNewLocked);
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Movement")
+	bool IsMovementLocked() const { return bMovementLocked; }
+
 protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Movement|Speed")
 	float BaseJogSpeed = 540.0f; // ~5.4 m/s
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Movement|Speed")
 	float ShieldSpeed = 320.0f; // ~3.2 m/s em proteção (L2/LT)
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Movement|Speed")
+	float JockeySpeed = 420.0f; // ~4.2 m/s em contenção defensiva (L2/LT)
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Movement|Speed")
+	float LockedRecoverySpeed = 120.0f; // Velocidade reduzida durante janela de recuperação de bote
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Movement|Speed")
 	float MinSprintSpeed = 760.0f; // Atributo SprintSpeed = 40
@@ -59,6 +77,8 @@ private:
 	bool bWantsToSprint = false;
 	bool bIsActivelySprinting = false;
 	bool bWantsToShield = false;
+	bool bWantsToJockey = false;
+	bool bMovementLocked = false;
 
 	void RefreshMovementParameters();
 };

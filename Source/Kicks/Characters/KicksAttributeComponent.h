@@ -61,6 +61,21 @@ public:
 	float GetNormalizedComposureLongShots() const { return FKicksAthleteStats::NormalizeStat(Stats.ComposureLongShots); }
 
 	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes")
+	float GetNormalizedStandingTackle() const { return FKicksAthleteStats::NormalizeStat(Stats.StandingTackle); }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes")
+	float GetNormalizedSlidingTackle() const { return FKicksAthleteStats::NormalizeStat(Stats.SlidingTackle); }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes")
+	float GetNormalizedInterceptions() const { return FKicksAthleteStats::NormalizeStat(Stats.Interceptions); }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes")
+	int32 GetDribblingOverall() const
+	{
+		return (Stats.BallControl + Stats.CloseDribbling + Stats.Balance) / 3;
+	}
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes")
 	float GetWeakFootMultiplier() const
 	{
 		return FMath::Lerp(0.65f, 1.0f, FMath::Clamp(static_cast<float>(Stats.WeakFootStars - 1) / 4.0f, 0.0f, 1.0f));
