@@ -1,0 +1,403 @@
+import unreal
+
+
+ASSET_TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
+EDITOR_ASSET = unreal.EditorAssetLibrary
+SUBOBJECT_SYS = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
+SUBOBJECT_LIB = unreal.SubobjectDataBlueprintFunctionLibrary
+
+
+def ensure_dir(content_path: str) -> None:
+    if not EDITOR_ASSET.does_directory_exist(content_path):
+        EDITOR_ASSET.make_directory(content_path)
+
+
+def make_key(key_name: str) -> unreal.Key:
+    key = unreal.Key()
+    key.set_editor_property("key_name", key_name)
+    return key
+
+
+def load_or_create_input_action(package_path: str, asset_name: str, value_type: unreal.InputActionValueType) -> unreal.InputAction:
+    full_path = f"{package_path}/{asset_name}"
+    if EDITOR_ASSET.does_asset_exist(full_path):
+        action = EDITOR_ASSET.load_asset(full_path)
+    else:
+        factory = unreal.InputAction_Factory() if hasattr(unreal, "InputAction_Factory") else None
+        if factory:
+            action = ASSET_TOOLS.create_asset(asset_name, package_path, unreal.InputAction, factory)
+        else:
+            action = ASSET_TOOLS.create_asset(asset_name, package_path, unreal.InputAction, None)
+    action.set_editor_property("value_type", value_type)
+    EDITOR_ASSET.save_loaded_asset(action)
+    return action
+
+
+def add_mapping(
+    imc: unreal.InputMappingContext,
+    action: unreal.InputAction,
+    key_name: str,
+    negate: bool = False,
+    swizzle_yxz: bool = False,
+) -> None:
+    mapping = imc.map_key(action, make_key(key_name))
+    modifiers = []
+    if swizzle_yxz:
+        swizzle = unreal.InputModifierSwizzleAxis(imc)
+        swizzle.set_editor_property("order", unreal.InputAxisSwizzle.YXZ)
+        modifiers.append(swizzle)
+    if negate:
+        neg = unreal.InputModifierNegate(imc)
+        modifiers.append(neg)
+    if modifiers:
+        mapping.set_editor_property("modifiers", modifiers)
+
+
+def setup_enhanced_input() -> dict:
+    input_dir = "/Game/Input"
+    ensure_dir(input_dir)
+
+    actions = {
+        "MoveAction": load_or_create_input_action(input_dir, "IA_Move", unreal.InputActionValueType.AXIS2D),
+        "SprintAction": load_or_create_input_action(input_dir, "IA_Sprint", unreal.InputActionValueType.BOOLEAN),
+        "ShieldAction": load_or_create_input_action(input_dir, "IA_Shield", unreal.InputActionValueType.BOOLEAN),
+        "PassShortAction": load_or_create_input_action(input_dir, "IA_PassShort", unreal.InputActionValueType.BOOLEAN),
+        "PassThroughAction": load_or_create_input_action(input_dir, "IA_PassThrough", unreal.InputActionValueType.BOOLEAN),
+        "CrossAction": load_or_create_input_action(input_dir, "IA_Cross", unreal.InputActionValueType.BOOLEAN),
+        "ShootAction": load_or_create_input_action(input_dir, "IA_Shoot", unreal.InputActionValueType.BOOLEAN),
+        "FinesseModAction": load_or_create_input_action(input_dir, "IA_FinesseMod", unreal.InputActionValueType.BOOLEAN),
+        "ChipModAction": load_or_create_input_action(input_dir, "IA_ChipMod", unreal.InputActionValueType.BOOLEAN),
+        "CancelAction": load_or_create_input_action(input_dir, "IA_CancelAction", unreal.InputActionValueType.BOOLEAN),
+        "SkillStickAction": load_or_create_input_action(input_dir, "IA_SkillStick", unreal.InputActionValueType.AXIS2D),
+        "FlickUpAction": load_or_create_input_action(input_dir, "IA_FlickUp", unreal.InputActionValueType.BOOLEAN),
+        "TacticCycleLeftAction": load_or_create_input_action(input_dir, "IA_TacticCycleLeft", unreal.InputActionValueType.BOOLEAN),
+        "TacticCycleRightAction": load_or_create_input_action(input_dir, "IA_TacticCycleRight", unreal.InputActionValueType.BOOLEAN),
+        "TacticOffenseQuickAction": load_or_create_input_action(input_dir, "IA_TacticOffenseQuick", unreal.InputActionValueType.BOOLEAN),
+        "TacticDefenseQuickAction": load_or_create_input_action(input_dir, "IA_TacticDefenseQuick", unreal.InputActionValueType.BOOLEAN),
+    }
+
+    imc_path = f"{input_dir}/IMC_KicksGlobal"
+    if EDITOR_ASSET.does_asset_exist(imc_path):
+        imc = EDITOR_ASSET.load_asset(imc_path)
+    else:
+        imc = ASSET_TOOLS.create_asset("IMC_KicksGlobal", input_dir, unreal.InputMappingContext, None)
+
+    imc.unmap_all()
+
+    # 2D Movement (Left Stick + WASD)
+    add_mapping(imc, actions["MoveAction"], "Gamepad_Left2D")
+    add_mapping(imc, actions["MoveAction"], "D")
+    add_mapping(imc, actions["MoveAction"], "A", negate=True)
+    add_mapping(imc, actions["MoveAction"], "W", swizzle_yxz=True)
+    add_mapping(imc, actions["MoveAction"], "S", negate=True, swizzle_yxz=True)
+
+    # 2D Skill Stick / GK R3+RS (Right Stick + Arrow Keys)
+    add_mapping(imc, actions["SkillStickAction"], "Gamepad_Right2D")
+    add_mapping(imc, actions["SkillStickAction"], "Right")
+    add_mapping(imc, actions["SkillStickAction"], "Left", negate=True)
+    add_mapping(imc, actions["SkillStickAction"], "Up", swizzle_yxz=True)
+    add_mapping(imc, actions["SkillStickAction"], "Down", negate=True, swizzle_yxz=True)
+
+    digital_bindings = [
+        ("SprintAction", ["Gamepad_RightTrigger", "LeftShift"]),
+        ("ShieldAction", ["Gamepad_LeftTrigger", "LeftControl"]),
+        ("PassShortAction", ["Gamepad_FaceButton_Bottom", "J"]),
+        ("PassThroughAction", ["Gamepad_FaceButton_Top", "K"]),
+        ("CrossAction", ["Gamepad_FaceButton_Left", "U"]),
+        ("ShootAction", ["Gamepad_FaceButton_Right", "SpaceBar"]),
+        ("FinesseModAction", ["Gamepad_RightShoulder", "E"]),
+        ("ChipModAction", ["Gamepad_LeftShoulder", "Q"]),
+        ("CancelAction", ["RightMouseButton"]),
+        ("FlickUpAction", ["Gamepad_RightThumbstick", "F"]),
+        ("TacticCycleLeftAction", ["Gamepad_DPad_Left", "One"]),
+        ("TacticCycleRightAction", ["Gamepad_DPad_Right", "Two"]),
+        ("TacticOffenseQuickAction", ["Gamepad_DPad_Up", "Three"]),
+        ("TacticDefenseQuickAction", ["Gamepad_DPad_Down", "Four"]),
+    ]
+
+    for prop_name, keys in digital_bindings:
+        for k in keys:
+            add_mapping(imc, actions[prop_name], k)
+
+    EDITOR_ASSET.save_loaded_asset(imc)
+    unreal.log("KICKS Setup: Enhanced Input (16 UInputActions + IMC_KicksGlobal) salvo.")
+    return {"imc": imc, "actions": actions}
+
+
+def create_solid_color_material(package_path: str, asset_name: str, r: float, g: float, b: float, roughness: float = 0.65) -> unreal.Material:
+    full_path = f"{package_path}/{asset_name}"
+    if EDITOR_ASSET.does_asset_exist(full_path):
+        mat = EDITOR_ASSET.load_asset(full_path)
+        if unreal.MaterialEditingLibrary.get_num_material_expressions(mat) > 0:
+            return mat
+    else:
+        factory = unreal.MaterialFactoryNew()
+        mat = ASSET_TOOLS.create_asset(asset_name, package_path, unreal.Material, factory)
+
+    color_expr = unreal.MaterialEditingLibrary.create_material_expression(
+        mat, unreal.MaterialExpressionConstant3Vector, -300, -100
+    )
+    color_expr.set_editor_property("constant", unreal.LinearColor(r, g, b, 1.0))
+    unreal.MaterialEditingLibrary.connect_material_property(
+        color_expr, "", unreal.MaterialProperty.MP_BASE_COLOR
+    )
+
+    rough_expr = unreal.MaterialEditingLibrary.create_material_expression(
+        mat, unreal.MaterialExpressionConstant, -300, 120
+    )
+    rough_expr.set_editor_property("r", roughness)
+    unreal.MaterialEditingLibrary.connect_material_property(
+        rough_expr, "", unreal.MaterialProperty.MP_ROUGHNESS
+    )
+
+    try:
+        unreal.MaterialEditingLibrary.recompile_material(mat)
+    except Exception as exc:
+        unreal.log_warning(f"KICKS Setup: compilacao do shader de {asset_name} adiada para o Editor ({exc}).")
+
+    EDITOR_ASSET.save_loaded_asset(mat)
+    return mat
+
+
+def setup_materials() -> dict:
+    mat_dir = "/Game/Materials"
+    ensure_dir(mat_dir)
+
+    mats = {
+        "pitch": create_solid_color_material(mat_dir, "M_KicksPitchGrass", 0.045, 0.21, 0.055, 0.85),
+        "lines": create_solid_color_material(mat_dir, "M_KicksPitchLines", 0.95, 0.95, 0.95, 0.6),
+        "ball": create_solid_color_material(mat_dir, "M_KicksBall", 0.96, 0.96, 0.98, 0.35),
+        "kit_home": create_solid_color_material(mat_dir, "M_KicksKitHome", 0.20, 0.04, 0.85, 0.55),
+        "kit_away": create_solid_color_material(mat_dir, "M_KicksKitAway", 0.015, 0.015, 0.025, 0.60),
+        "neon": create_solid_color_material(mat_dir, "M_KicksAccentNeon", 0.52, 1.0, 0.0, 0.30),
+    }
+    unreal.log("KICKS Setup: Materiais do Brand Guide v2.0 criados.")
+    return mats
+
+
+def create_blueprint(package_path: str, asset_name: str, parent_class) -> unreal.Blueprint:
+    full_path = f"{package_path}/{asset_name}"
+    if EDITOR_ASSET.does_asset_exist(full_path):
+        return EDITOR_ASSET.load_asset(full_path)
+
+    factory = unreal.BlueprintFactory()
+    factory.set_editor_property("parent_class", parent_class)
+    bp = ASSET_TOOLS.create_asset(asset_name, package_path, unreal.Blueprint, factory)
+    return bp
+
+
+def add_static_mesh_subobject(
+    bp: unreal.Blueprint,
+    mesh_path: str,
+    material: unreal.Material,
+    rel_location: unreal.Vector,
+    rel_scale: unreal.Vector,
+    parent_idx: int = 0,
+) -> None:
+    handles = SUBOBJECT_SYS.k2_gather_subobject_data_for_blueprint(bp)
+    if len(handles) <= parent_idx:
+        return
+
+    # Evita duplicar subobjects ao re-executar o script
+    target_mesh = EDITOR_ASSET.load_asset(mesh_path)
+    for h in handles:
+        data = SUBOBJECT_LIB.get_data(h)
+        obj = SUBOBJECT_LIB.get_object_for_blueprint(data, bp)
+        if isinstance(obj, unreal.StaticMeshComponent):
+            if obj.get_editor_property("static_mesh") == target_mesh and obj.get_editor_property("relative_location") == rel_location:
+                return
+
+    params = unreal.AddNewSubobjectParams()
+    params.set_editor_property("parent_handle", handles[parent_idx])
+    params.set_editor_property("new_class", unreal.StaticMeshComponent)
+    params.set_editor_property("blueprint_context", bp)
+    new_handle, fail_reason = SUBOBJECT_SYS.add_new_subobject(params)
+    if not SUBOBJECT_LIB.is_handle_valid(new_handle):
+        unreal.log_warning(f"KICKS Setup: falha ao adicionar StaticMeshComponent: {fail_reason}")
+        return
+
+    data = SUBOBJECT_LIB.get_data(new_handle)
+    comp = SUBOBJECT_LIB.get_object_for_blueprint(data, bp)
+    if comp:
+        comp.set_editor_property("static_mesh", target_mesh)
+        if material:
+            comp.set_material(0, material)
+        comp.set_editor_property("relative_location", rel_location)
+        comp.set_editor_property("relative_scale3d", rel_scale)
+        comp.set_collision_profile_name("NoCollision")
+
+
+def setup_blueprints(input_data: dict, mats: dict) -> dict:
+    core_dir = "/Game/Blueprints/Core"
+    ball_dir = "/Game/Blueprints/Ball"
+    char_dir = "/Game/Blueprints/Characters"
+    ensure_dir(core_dir)
+    ensure_dir(ball_dir)
+    ensure_dir(char_dir)
+
+    # 1. BP_KicksTeamPlayerController
+    pc_bp = create_blueprint(core_dir, "BP_KicksTeamPlayerController", unreal.KicksTeamPlayerController)
+    pc_cdo = unreal.get_default_object(pc_bp.generated_class())
+    pc_cdo.set_editor_property("GlobalMappingContext", input_data["imc"])
+    for prop_name, action_obj in input_data["actions"].items():
+        pc_cdo.set_editor_property(prop_name, action_obj)
+    unreal.BlueprintEditorLibrary.compile_blueprint(pc_bp)
+    EDITOR_ASSET.save_loaded_asset(pc_bp)
+
+    # 2. BP_KicksBall
+    ball_bp = create_blueprint(ball_dir, "BP_KicksBall", unreal.KicksBall)
+    add_static_mesh_subobject(
+        ball_bp,
+        "/Engine/BasicShapes/Sphere",
+        mats["ball"],
+        unreal.Vector(0.0, 0.0, 0.0),
+        unreal.Vector(0.22, 0.22, 0.22),
+        parent_idx=0,
+    )
+    unreal.BlueprintEditorLibrary.compile_blueprint(ball_bp)
+    EDITOR_ASSET.save_loaded_asset(ball_bp)
+
+    # 3. BP_KicksAthlete
+    athlete_bp = create_blueprint(char_dir, "BP_KicksAthlete", unreal.KicksAthleteCharacter)
+    add_static_mesh_subobject(
+        athlete_bp,
+        "/Engine/BasicShapes/Cylinder",
+        mats["kit_home"],
+        unreal.Vector(0.0, 0.0, -10.0),
+        unreal.Vector(0.55, 0.55, 1.30),
+        parent_idx=0,
+    )
+    add_static_mesh_subobject(
+        athlete_bp,
+        "/Engine/BasicShapes/Sphere",
+        mats["lines"],
+        unreal.Vector(0.0, 0.0, 72.0),
+        unreal.Vector(0.28, 0.28, 0.28),
+        parent_idx=0,
+    )
+    unreal.BlueprintEditorLibrary.compile_blueprint(athlete_bp)
+    EDITOR_ASSET.save_loaded_asset(athlete_bp)
+
+    # 4. GameModes (Training + Stadium 11v11)
+    train_gm_bp = create_blueprint(core_dir, "BP_KicksTrainingGameMode", unreal.KicksTrainingGameMode)
+    train_gm_cdo = unreal.get_default_object(train_gm_bp.generated_class())
+    train_gm_cdo.set_editor_property("PlayerControllerClass", pc_bp.generated_class())
+    train_gm_cdo.set_editor_property("BallClass", ball_bp.generated_class())
+    train_gm_cdo.set_editor_property("AthleteClass", athlete_bp.generated_class())
+    unreal.BlueprintEditorLibrary.compile_blueprint(train_gm_bp)
+    EDITOR_ASSET.save_loaded_asset(train_gm_bp)
+
+    match_gm_bp = create_blueprint(core_dir, "BP_KicksGameMode", unreal.KicksGameMode)
+    match_gm_cdo = unreal.get_default_object(match_gm_bp.generated_class())
+    match_gm_cdo.set_editor_property("PlayerControllerClass", pc_bp.generated_class())
+    match_gm_cdo.set_editor_property("BallClass", ball_bp.generated_class())
+    match_gm_cdo.set_editor_property("AthleteClass", athlete_bp.generated_class())
+    unreal.BlueprintEditorLibrary.compile_blueprint(match_gm_bp)
+    EDITOR_ASSET.save_loaded_asset(match_gm_bp)
+
+    unreal.log("KICKS Setup: Blueprints compilados e vinculados ao C++.")
+    return {
+        "pc": pc_bp,
+        "ball": ball_bp,
+        "athlete": athlete_bp,
+        "training_gm": train_gm_bp,
+        "match_gm": match_gm_bp,
+    }
+
+
+def spawn_box_mesh(
+    actor_subsys,
+    label: str,
+    location: unreal.Vector,
+    scale: unreal.Vector,
+    material: unreal.Material,
+    collision_profile: str = "NoCollision",
+    mesh_path: str = "/Engine/BasicShapes/Cube",
+):
+    actor = actor_subsys.spawn_actor_from_class(unreal.StaticMeshActor, location, unreal.Rotator(0.0, 0.0, 0.0))
+    actor.set_actor_label(label)
+    smc = actor.get_component_by_class(unreal.StaticMeshComponent)
+    smc.set_editor_property("static_mesh", EDITOR_ASSET.load_asset(mesh_path))
+    if material:
+        smc.set_material(0, material)
+    actor.set_actor_scale3d(scale)
+    smc.set_collision_profile_name(collision_profile)
+    return actor
+
+
+def build_pitch_level(level_path: str, gamemode_bp: unreal.Blueprint, mats: dict) -> None:
+    level_subsys = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+    actor_subsys = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+
+    level_subsys.new_level(level_path)
+
+    # Iluminação base + atmosfera
+    dir_light = actor_subsys.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 1500), unreal.Rotator(-50, 35, 0))
+    dir_light.set_actor_label("SunLight")
+    actor_subsys.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 1200), unreal.Rotator(0, 0, 0))
+    actor_subsys.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+
+    # PlayerStart neutro
+    actor_subsys.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(0, 0, 100), unreal.Rotator(0, 0, 0))
+
+    # Gramado oficial (12000 x 8500 x 100 cm -> topo em Z = 0)
+    spawn_box_mesh(
+        actor_subsys,
+        "Kicks_PitchGround",
+        unreal.Vector(0.0, 0.0, -50.0),
+        unreal.Vector(120.0, 85.0, 1.0),
+        mats["pitch"],
+        collision_profile="BlockAll",
+    )
+
+    # Linhas oficiais (10500 x 6800 cm, espessura 12 cm, Z = 0.5 cm)
+    line_t = 0.14  # 14 cm
+    spawn_box_mesh(actor_subsys, "Line_TouchNorth", unreal.Vector(0.0, 3400.0, 0.5), unreal.Vector(105.0, line_t, 0.02), mats["lines"])
+    spawn_box_mesh(actor_subsys, "Line_TouchSouth", unreal.Vector(0.0, -3400.0, 0.5), unreal.Vector(105.0, line_t, 0.02), mats["lines"])
+    spawn_box_mesh(actor_subsys, "Line_GoalHome", unreal.Vector(-5250.0, 0.0, 0.5), unreal.Vector(line_t, 68.0, 0.02), mats["lines"])
+    spawn_box_mesh(actor_subsys, "Line_GoalAway", unreal.Vector(5250.0, 0.0, 0.5), unreal.Vector(line_t, 68.0, 0.02), mats["lines"])
+    spawn_box_mesh(actor_subsys, "Line_Halfway", unreal.Vector(0.0, 0.0, 0.5), unreal.Vector(line_t, 68.0, 0.02), mats["lines"])
+
+    # Grandes áreas (1650 x 4032 cm)
+    for side_name, sign in [("Home", -1.0), ("Away", 1.0)]:
+        box_front_x = sign * (5250.0 - 1650.0)
+        box_mid_x = sign * (5250.0 - 825.0)
+        spawn_box_mesh(actor_subsys, f"BoxFront_{side_name}", unreal.Vector(box_front_x, 0.0, 0.5), unreal.Vector(line_t, 40.32, 0.02), mats["lines"])
+        spawn_box_mesh(actor_subsys, f"BoxTop_{side_name}", unreal.Vector(box_mid_x, 2016.0, 0.5), unreal.Vector(16.5, line_t, 0.02), mats["lines"])
+        spawn_box_mesh(actor_subsys, f"BoxBot_{side_name}", unreal.Vector(box_mid_x, -2016.0, 0.5), unreal.Vector(16.5, line_t, 0.02), mats["lines"])
+
+        # Baliza oficial 3D (732 cm largura x 244 cm altura em X = ±5250)
+        goal_x = sign * 5250.0
+        spawn_box_mesh(actor_subsys, f"GoalPost_Left_{side_name}", unreal.Vector(goal_x, -366.0, 122.0), unreal.Vector(0.14, 0.14, 2.44), mats["lines"], collision_profile="BlockAll")
+        spawn_box_mesh(actor_subsys, f"GoalPost_Right_{side_name}", unreal.Vector(goal_x, 366.0, 122.0), unreal.Vector(0.14, 0.14, 2.44), mats["lines"], collision_profile="BlockAll")
+        spawn_box_mesh(actor_subsys, f"GoalCrossbar_{side_name}", unreal.Vector(goal_x, 0.0, 244.0), unreal.Vector(0.14, 7.46, 0.14), mats["lines"], collision_profile="BlockAll")
+
+    # Placas LED da marca na lateral norte (+Y = 3850)
+    spawn_box_mesh(actor_subsys, "LED_Board_North_Carbon", unreal.Vector(0.0, 3850.0, 55.0), unreal.Vector(102.0, 0.25, 1.1), mats["kit_away"], collision_profile="BlockAll")
+    spawn_box_mesh(actor_subsys, "LED_Board_North_NeonStrip", unreal.Vector(0.0, 3835.0, 102.0), unreal.Vector(102.0, 0.06, 0.12), mats["neon"])
+
+    # Configura GameMode Override no WorldSettings
+    world = unreal.EditorLevelLibrary.get_editor_world()
+    if world:
+        ws = world.get_world_settings()
+        ws.set_editor_property("default_game_mode", gamemode_bp.generated_class())
+
+    level_subsys.save_current_level()
+    unreal.log(f"KICKS Setup: Nivel salvo em {level_path}.")
+
+
+def main() -> None:
+    input_data = setup_enhanced_input()
+    mats = setup_materials()
+    bps = setup_blueprints(input_data, mats)
+
+    ensure_dir("/Game/Maps")
+    build_pitch_level("/Game/Maps/L_KicksTraining", bps["training_gm"], mats)
+    build_pitch_level("/Game/Maps/L_KicksStadium", bps["match_gm"], mats)
+
+    EDITOR_ASSET.save_directory("/Game", only_if_is_dirty=False, recursive=True)
+    unreal.log("KICKS Setup: Vertical Slice completo criado com sucesso!")
+
+
+if __name__ == "__main__":
+    main()
