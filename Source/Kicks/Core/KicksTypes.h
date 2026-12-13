@@ -3,6 +3,25 @@
 #include "CoreMinimal.h"
 #include "KicksTypes.generated.h"
 
+/**
+ * Dimensões oficiais do campo em centímetros (1 UU = 1 cm).
+ */
+namespace KicksPitchConstants
+{
+	constexpr float PitchLengthCm = 10500.0f; // 105 m
+	constexpr float PitchWidthCm  = 6800.0f;  // 68 m
+	constexpr float HalfLengthCm  = PitchLengthCm * 0.5f;
+	constexpr float HalfWidthCm   = PitchWidthCm * 0.5f;
+	constexpr float GoalWidthCm   = 732.0f;   // 7.32 m
+	constexpr float GoalHeightCm  = 244.0f;   // 2.44 m
+	constexpr float BallRadiusCm  = 11.0f;    // FIFA Size 5 (~22 cm diameter)
+	constexpr float PenaltyAreaLengthCm = 1650.0f;    // 16.5 m
+	constexpr float PenaltyAreaHalfWidthCm = 2016.0f; // 40.32 m / 2
+	constexpr float PenaltySpotFromGoalCm = 1100.0f;  // 11 m
+	constexpr float CenterCircleRadiusCm = 915.0f;    // 9.15 m
+	constexpr float DefaultHalfDurationSeconds = 300.0f; // 5 min por tempo
+}
+
 UENUM(BlueprintType)
 enum class EKicksMatchPhase : uint8
 {
@@ -956,22 +975,3 @@ struct KICKS_API FKicksPlayerCardViewData
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|UI|Card")
 	bool bIsOpponent = false;
 };
-
-/**
- * Dimensões oficiais do campo em centímetros (1 UU = 1 cm).
- */
-namespace KicksPitchConstants
-{
-	constexpr float PitchLengthCm = 10500.0f; // 105 m
-	constexpr float PitchWidthCm  = 6800.0f;  // 68 m
-	constexpr float HalfLengthCm  = PitchLengthCm * 0.5f;
-	constexpr float HalfWidthCm   = PitchWidthCm * 0.5f;
-	constexpr float GoalWidthCm   = 732.0f;   // 7.32 m
-	constexpr float GoalHeightCm  = 244.0f;   // 2.44 m
-	constexpr float BallRadiusCm  = 11.0f;    // FIFA Size 5 (~22 cm diameter)
-	constexpr float PenaltyAreaLengthCm = 1650.0f;    // 16.5 m
-	constexpr float PenaltyAreaHalfWidthCm = 2016.0f; // 40.32 m / 2
-	constexpr float PenaltySpotFromGoalCm = 1100.0f;  // 11 m
-	constexpr float CenterCircleRadiusCm = 915.0f;    // 9.15 m
-	constexpr float DefaultHalfDurationSeconds = 300.0f; // 5 min por tempo
-}

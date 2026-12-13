@@ -7,6 +7,7 @@
 
 class AKicksAthleteCharacter;
 class AKicksBall;
+class AKicksGameState;
 class AKicksGoalVolume;
 class AKicksPlayerState;
 class AKicksRefereeManager;

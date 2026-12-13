@@ -144,7 +144,7 @@ protected:
 	void Server_CancelAction();
 
 	UFUNCTION(Server, Reliable)
-	void Server_SkillStick(const FVector2D& WorldStickAxis, bool bL1Held, bool bSprintHeld);
+	void Server_SkillStick(const FVector2D& WorldStickAxis, bool bL1Held, bool bSprintHeldParam);
 
 	UFUNCTION(Server, Reliable)
 	void Server_ResetSkillStick();
