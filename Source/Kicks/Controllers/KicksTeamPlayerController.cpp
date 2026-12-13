@@ -1,6 +1,9 @@
 #include "Controllers/KicksTeamPlayerController.h"
+#include "Ball/KicksBall.h"
 #include "Camera/KicksCameraRig.h"
 #include "Characters/KicksAthleteCharacter.h"
+#include "Core/KicksGameState.h"
+#include "Engine/World.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 
@@ -44,12 +47,20 @@ void AKicksTeamPlayerController::SetupInputComponent()
 		if (MoveAction)
 		{
 			EnhancedInput->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AKicksTeamPlayerController::HandleMove);
+			EnhancedInput->BindAction(MoveAction, ETriggerEvent::Completed, this, &AKicksTeamPlayerController::HandleMoveCompleted);
+			EnhancedInput->BindAction(MoveAction, ETriggerEvent::Canceled, this, &AKicksTeamPlayerController::HandleMoveCompleted);
 		}
 		if (SprintAction)
 		{
 			EnhancedInput->BindAction(SprintAction, ETriggerEvent::Started, this, &AKicksTeamPlayerController::HandleSprintStarted);
 			EnhancedInput->BindAction(SprintAction, ETriggerEvent::Completed, this, &AKicksTeamPlayerController::HandleSprintCompleted);
 			EnhancedInput->BindAction(SprintAction, ETriggerEvent::Canceled, this, &AKicksTeamPlayerController::HandleSprintCompleted);
+		}
+		if (ShieldAction)
+		{
+			EnhancedInput->BindAction(ShieldAction, ETriggerEvent::Started, this, &AKicksTeamPlayerController::HandleShieldStarted);
+			EnhancedInput->BindAction(ShieldAction, ETriggerEvent::Completed, this, &AKicksTeamPlayerController::HandleShieldCompleted);
+			EnhancedInput->BindAction(ShieldAction, ETriggerEvent::Canceled, this, &AKicksTeamPlayerController::HandleShieldCompleted);
 		}
 	}
 }
@@ -59,14 +70,11 @@ void AKicksTeamPlayerController::SetActiveAthlete(AKicksAthleteCharacter* NewAth
 	if (ActiveAthlete && ActiveAthlete != NewAthlete)
 	{
 		ActiveAthlete->SetSprintIntent(false);
+		ActiveAthlete->SetShieldIntent(false);
 	}
 
 	ActiveAthlete = NewAthlete;
-
-	if (CameraRig && ActiveAthlete)
-	{
-		CameraRig->SetPrimaryTarget(ActiveAthlete);
-	}
+	RefreshCameraTargets();
 }
 
 void AKicksTeamPlayerController::InitializeCameraRig()
@@ -88,11 +96,36 @@ void AKicksTeamPlayerController::InitializeCameraRig()
 
 	if (CameraRig)
 	{
-		if (ActiveAthlete)
-		{
-			CameraRig->SetPrimaryTarget(ActiveAthlete);
-		}
+		RefreshCameraTargets();
 		SetViewTarget(CameraRig);
+	}
+}
+
+void AKicksTeamPlayerController::RefreshCameraTargets()
+{
+	if (!CameraRig)
+	{
+		return;
+	}
+
+	AKicksBall* MatchBall = nullptr;
+	if (const UWorld* World = GetWorld())
+	{
+		if (const AKicksGameState* KicksGS = World->GetGameState<AKicksGameState>())
+		{
+			MatchBall = KicksGS->GetMatchBall();
+		}
+	}
+
+	if (MatchBall)
+	{
+		CameraRig->SetPrimaryTarget(MatchBall);
+		CameraRig->SetSecondaryTarget(ActiveAthlete);
+	}
+	else
+	{
+		CameraRig->SetPrimaryTarget(ActiveAthlete);
+		CameraRig->SetSecondaryTarget(nullptr);
 	}
 }
 
@@ -108,6 +141,14 @@ void AKicksTeamPlayerController::HandleMove(const FInputActionValue& Value)
 	ActiveAthlete->ApplyMoveIntent(MoveAxis);
 }
 
+void AKicksTeamPlayerController::HandleMoveCompleted(const FInputActionValue& Value)
+{
+	if (ActiveAthlete)
+	{
+		ActiveAthlete->ApplyMoveIntent(FVector2D::ZeroVector);
+	}
+}
+
 void AKicksTeamPlayerController::HandleSprintStarted(const FInputActionValue& Value)
 {
 	if (ActiveAthlete)
@@ -121,5 +162,21 @@ void AKicksTeamPlayerController::HandleSprintCompleted(const FInputActionValue& 
 	if (ActiveAthlete)
 	{
 		ActiveAthlete->SetSprintIntent(false);
+	}
+}
+
+void AKicksTeamPlayerController::HandleShieldStarted(const FInputActionValue& Value)
+{
+	if (ActiveAthlete)
+	{
+		ActiveAthlete->SetShieldIntent(true);
+	}
+}
+
+void AKicksTeamPlayerController::HandleShieldCompleted(const FInputActionValue& Value)
+{
+	if (ActiveAthlete)
+	{
+		ActiveAthlete->SetShieldIntent(false);
 	}
 }

@@ -5,6 +5,8 @@
 #include "Core/KicksTypes.h"
 #include "KicksGameState.generated.h"
 
+class AKicksBall;
+
 UCLASS()
 class KICKS_API AKicksGameState : public AGameStateBase
 {
@@ -21,7 +23,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Match")
 	void SetMatchPhase(EKicksMatchPhase NewPhase);
 
+	UFUNCTION(BlueprintPure, Category = "Kicks|Match")
+	AKicksBall* GetMatchBall() const { return MatchBall; }
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Match")
+	void SetMatchBall(AKicksBall* NewBall);
+
 protected:
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Match")
+	TObjectPtr<AKicksBall> MatchBall;
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Match")
 	EKicksMatchPhase MatchPhase = EKicksMatchPhase::PreMatch;
 

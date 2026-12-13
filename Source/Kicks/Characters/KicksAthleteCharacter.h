@@ -5,6 +5,7 @@
 #include "KicksAthleteCharacter.generated.h"
 
 class UKicksAttributeComponent;
+class UKicksBallControlComponent;
 class UKicksMovementComponent;
 class UKicksStaminaComponent;
 
@@ -27,6 +28,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Input")
 	void SetSprintIntent(bool bWantsSprint);
 
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Input")
+	void SetShieldIntent(bool bWantsShield);
+
 	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
 	UKicksMovementComponent* GetKicksMovement() const;
 
@@ -36,10 +40,28 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
 	UKicksStaminaComponent* GetStaminaComponent() const { return StaminaComponent; }
 
+	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
+	UKicksBallControlComponent* GetBallControlComponent() const { return BallControlComponent; }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
+	FVector GetLastMoveIntentWorld() const { return LastMoveIntentWorld; }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
+	bool HasBallControl() const;
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
+	bool IsShielding() const;
+
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Kicks|Components")
 	TObjectPtr<UKicksAttributeComponent> AttributeComponent;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Kicks|Components")
 	TObjectPtr<UKicksStaminaComponent> StaminaComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Kicks|Components")
+	TObjectPtr<UKicksBallControlComponent> BallControlComponent;
+
+private:
+	FVector LastMoveIntentWorld = FVector::ZeroVector;
 };

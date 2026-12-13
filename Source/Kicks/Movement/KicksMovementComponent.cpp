@@ -18,6 +18,11 @@ void UKicksMovementComponent::SetWantsToSprint(bool bNewWantsToSprint)
 	bWantsToSprint = bNewWantsToSprint;
 }
 
+void UKicksMovementComponent::SetWantsToShield(bool bNewWantsToShield)
+{
+	bWantsToShield = bNewWantsToShield;
+}
+
 void UKicksMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	RefreshMovementParameters();
@@ -42,7 +47,7 @@ void UKicksMovementComponent::RefreshMovementParameters()
 	const bool bHasMovementInput = GetCurrentAcceleration().SizeSquared2D() > KINDA_SMALL_NUMBER;
 	const bool bCanSprint = StaminaComp ? StaminaComp->CanSprint() : true;
 
-	bIsActivelySprinting = bWantsToSprint && bHasMovementInput && bCanSprint;
+	bIsActivelySprinting = bWantsToSprint && !bWantsToShield && bHasMovementInput && bCanSprint;
 
 	if (StaminaComp)
 	{
@@ -55,7 +60,7 @@ void UKicksMovementComponent::RefreshMovementParameters()
 		: 1.0f;
 
 	const float TargetSprintSpeed = FMath::Lerp(MinSprintSpeed, MaxSprintSpeed, SprintNorm) * FatigueFactor;
-	MaxWalkSpeed = bIsActivelySprinting ? TargetSprintSpeed : BaseJogSpeed;
+	MaxWalkSpeed = bWantsToShield ? ShieldSpeed : (bIsActivelySprinting ? TargetSprintSpeed : BaseJogSpeed);
 	MaxAcceleration = FMath::Lerp(MinAcceleration, MaxAccelerationValue, AccelNorm);
 	RotationRate = FRotator(0.0f, FMath::Lerp(MinTurnRateYaw, MaxTurnRateYaw, AgilityNorm), 0.0f);
 }

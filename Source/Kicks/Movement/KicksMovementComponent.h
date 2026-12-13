@@ -24,9 +24,18 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Kicks|Movement")
 	bool IsSprinting() const { return bIsActivelySprinting; }
 
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Movement")
+	void SetWantsToShield(bool bNewWantsToShield);
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Movement")
+	bool IsShielding() const { return bWantsToShield; }
+
 protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Movement|Speed")
 	float BaseJogSpeed = 540.0f; // ~5.4 m/s
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Movement|Speed")
+	float ShieldSpeed = 320.0f; // ~3.2 m/s em proteção (L2/LT)
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Movement|Speed")
 	float MinSprintSpeed = 760.0f; // Atributo SprintSpeed = 40
@@ -49,6 +58,7 @@ protected:
 private:
 	bool bWantsToSprint = false;
 	bool bIsActivelySprinting = false;
+	bool bWantsToShield = false;
 
 	void RefreshMovementParameters();
 };

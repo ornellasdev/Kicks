@@ -44,4 +44,6 @@
 - [x] Game Design Document (GDD v1.1) modular concluído
 - [x] Technical Design Document (TDD) para UE5 C++ concluído
 - [x] Repositório base configurado com `.gitignore` (UE5) e `.gitattributes` (Git LFS)
-- [ ] **v0.1** — Projeto UE5 C++, campo oficial, atleta jogável, stamina dupla e câmera competitiva
+- [x] **v0.1 (Base C++)** — Projeto UE5 C++, atleta jogável, stamina dupla, atributos e câmera competitiva
+- [x] **v0.2 (Base C++)** — Física independente da bola (`AKicksBall` + efeito Magnus), domínio estável em Sprint, condução (`LS`) e proteção (`L2/LT`)
+- [ ] **v0.3** — Passes semi-assistidos e finalizações com barra de força e janela de Timing (3 zonas)

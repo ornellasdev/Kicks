@@ -34,6 +34,15 @@ public:
 	float GetNormalizedStamina() const { return FKicksAthleteStats::NormalizeStat(Stats.Stamina); }
 
 	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes")
+	float GetNormalizedBallControl() const { return FKicksAthleteStats::NormalizeStat(Stats.BallControl); }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes")
+	float GetNormalizedCloseDribbling() const { return FKicksAthleteStats::NormalizeStat(Stats.CloseDribbling); }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes")
+	float GetNormalizedStrength() const { return FKicksAthleteStats::NormalizeStat(Stats.Strength); }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes")
 	bool HasPlayStyle(EKicksPlayStyle PlayStyle) const;
 
 protected:

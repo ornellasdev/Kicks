@@ -42,6 +42,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Input")
 	TObjectPtr<UInputAction> SprintAction;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Input")
+	TObjectPtr<UInputAction> ShieldAction;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Camera")
 	TSubclassOf<AKicksCameraRig> CameraRigClass;
 
@@ -53,7 +56,11 @@ protected:
 
 private:
 	void HandleMove(const FInputActionValue& Value);
+	void HandleMoveCompleted(const FInputActionValue& Value);
 	void HandleSprintStarted(const FInputActionValue& Value);
 	void HandleSprintCompleted(const FInputActionValue& Value);
+	void HandleShieldStarted(const FInputActionValue& Value);
+	void HandleShieldCompleted(const FInputActionValue& Value);
 	void InitializeCameraRig();
+	void RefreshCameraTargets();
 };
