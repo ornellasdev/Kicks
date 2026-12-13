@@ -15,8 +15,8 @@ class UInputMappingContext;
 class UKicksGoalkeeperComponent;
 
 /**
- * Controller principal da Fase 1 (11v11 — 1v1 humano).
- * Roteia inputs via Enhanced Input para o ActiveAthlete atual e gerencia a câmera competitiva.
+ * Controller principal da Fase 1 (11v11 — 1v1 offline e online em servidor dedicado).
+ * Captura Enhanced Input no cliente e roteia ações por RPCs autoritativos no servidor.
  */
 UCLASS()
 class KICKS_API AKicksTeamPlayerController : public APlayerController
@@ -25,6 +25,8 @@ class KICKS_API AKicksTeamPlayerController : public APlayerController
 
 public:
 	AKicksTeamPlayerController();
+
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Controller")
 	void SetActiveAthlete(AKicksAthleteCharacter* NewAthlete);
@@ -37,6 +39,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void OnPossess(APawn* InPawn) override;
 	virtual void SetupInputComponent() override;
 
@@ -94,11 +97,75 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Camera")
 	TSubclassOf<AKicksCameraRig> CameraRigClass;
 
-	UPROPERTY(Transient, BlueprintReadOnly, Category = "Kicks|Controller")
+	UPROPERTY(Transient, ReplicatedUsing = OnRep_ActiveAthlete, BlueprintReadOnly, Category = "Kicks|Controller")
 	TObjectPtr<AKicksAthleteCharacter> ActiveAthlete;
 
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "Kicks|Camera")
 	TObjectPtr<AKicksCameraRig> CameraRig;
+
+	UFUNCTION()
+	void OnRep_ActiveAthlete();
+
+	UFUNCTION()
+	void HandleMatchBallChanged(AKicksBall* NewBall);
+
+	// Server-Authoritative RPCs
+	UFUNCTION(Server, Unreliable)
+	void Server_SetMoveIntent(const FVector2D& WorldMoveAxis);
+
+	UFUNCTION(Server, Reliable)
+	void Server_SetSprintIntent(bool bWantsSprint);
+
+	UFUNCTION(Server, Reliable)
+	void Server_SetShieldOrJockeyIntent(bool bPressed);
+
+	UFUNCTION(Server, Reliable)
+	void Server_BeginPass(EKicksPassType PassType);
+
+	UFUNCTION(Server, Reliable)
+	void Server_ReleasePass();
+
+	UFUNCTION(Server, Reliable)
+	void Server_BeginShot(EKicksShotType ShotType);
+
+	UFUNCTION(Server, Reliable)
+	void Server_ReleaseShot();
+
+	UFUNCTION(Server, Reliable)
+	void Server_CancelAction();
+
+	UFUNCTION(Server, Reliable)
+	void Server_SkillStick(const FVector2D& WorldStickAxis, bool bL1Held, bool bSprintHeld);
+
+	UFUNCTION(Server, Reliable)
+	void Server_ResetSkillStick();
+
+	UFUNCTION(Server, Reliable)
+	void Server_TriggerFlickUp();
+
+	UFUNCTION(Server, Reliable)
+	void Server_PerformTackle(EKicksTackleType TackleType);
+
+	UFUNCTION(Server, Reliable)
+	void Server_SetGoalkeeperRush(bool bRushing);
+
+	UFUNCTION(Server, Unreliable)
+	void Server_SetGoalkeeperManualMove(const FVector2D& WorldStickAxis);
+
+	UFUNCTION(Server, Reliable)
+	void Server_SwitchAthleteClosest();
+
+	UFUNCTION(Server, Reliable)
+	void Server_SwitchAthleteDirectional(const FVector2D& WorldStickAxis);
+
+	UFUNCTION(Server, Reliable)
+	void Server_IssueTeammateRun(EKicksAIRunCommand Command);
+
+	UFUNCTION(Server, Reliable)
+	void Server_CycleTacticPlan(int32 Direction);
+
+	UFUNCTION(Server, Reliable)
+	void Server_ToggleQuickTactic(EKicksQuickTacticToggle Toggle);
 
 private:
 	void HandleMove(const FInputActionValue& Value);
@@ -129,6 +196,7 @@ private:
 	void HandleTacticDefenseQuick(const FInputActionValue& Value);
 	void InitializeCameraRig();
 	void RefreshCameraTargets();
+	bool CanControlAthleteOnServer(const AKicksAthleteCharacter* Athlete) const;
 	AKicksBall* ResolveMatchBall() const;
 	AKicksTeamManager* ResolveTeamManager() const;
 	UKicksGoalkeeperComponent* ResolveTeamGoalkeeper() const;

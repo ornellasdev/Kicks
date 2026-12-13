@@ -112,4 +112,7 @@ private:
 	void ExecuteSkillMove(EKicksSkillMoveType SkillType, float SideSign);
 	AKicksBall* ResolveMatchBall() const;
 	ELocalStickDir ClassifyLocalStickDir(const AKicksAthleteCharacter* Athlete, const FVector2D& WorldStickAxis, float& OutSideSign) const;
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_OnSkillMoveExecuted(EKicksSkillMoveType SkillMove, bool bSpamPenalized);
 };

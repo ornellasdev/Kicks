@@ -105,4 +105,7 @@ private:
 	bool TryDispossessBall(AKicksAthleteCharacter* Defender, const FVector& TackleDir, float MaxReachCm, float KickImpulseSpeed);
 	void TryDetectFoulOnMissedTackle(AKicksAthleteCharacter* Defender, const FVector& TackleDir, EKicksTackleType TackleType);
 	void UpdateJockeyFacing(AKicksAthleteCharacter* Athlete, float DeltaTime) const;
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_OnTackleExecuted(EKicksTackleType TackleType, bool bWonBall);
 };

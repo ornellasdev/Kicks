@@ -41,6 +41,7 @@ void AKicksGameState::SetMatchBall(AKicksBall* NewBall)
 	if (HasAuthority())
 	{
 		MatchBall = NewBall;
+		OnMatchBallChanged.Broadcast(MatchBall);
 	}
 }
 
@@ -165,4 +166,9 @@ void AKicksGameState::OnRep_Score()
 void AKicksGameState::OnRep_MatchPhase()
 {
 	OnMatchPhaseChanged.Broadcast(MatchPhase);
+}
+
+void AKicksGameState::OnRep_MatchBall()
+{
+	OnMatchBallChanged.Broadcast(MatchBall);
 }

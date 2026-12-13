@@ -5,6 +5,7 @@
 #include "Components/SphereComponent.h"
 #include "Controllers/KicksTeamPlayerController.h"
 #include "Core/KicksGameState.h"
+#include "Core/KicksPlayerState.h"
 #include "Core/KicksTypes.h"
 #include "Engine/World.h"
 #include "Goalkeeper/KicksGoalkeeperComponent.h"
@@ -18,8 +19,9 @@ AKicksGameMode::AKicksGameMode()
 {
 	PrimaryActorTick.bCanEverTick = true;
 
-	DefaultPawnClass = AKicksAthleteCharacter::StaticClass();
+	DefaultPawnClass = nullptr;
 	PlayerControllerClass = AKicksTeamPlayerController::StaticClass();
+	PlayerStateClass = AKicksPlayerState::StaticClass();
 	GameStateClass = AKicksGameState::StaticClass();
 	BallClass = AKicksBall::StaticClass();
 	GoalVolumeClass = AKicksGoalVolume::StaticClass();
@@ -32,37 +34,127 @@ void AKicksGameMode::BeginPlay()
 {
 	Super::BeginPlay();
 
+	EnsureMatchActorsInitialized();
+
 	if (AKicksGameState* KicksGS = GetGameState<AKicksGameState>())
 	{
 		if (HasAuthority())
 		{
-			AKicksBall* MatchBall = Cast<AKicksBall>(UGameplayStatics::GetActorOfClass(this, AKicksBall::StaticClass()));
-			if (!MatchBall && BallClass && GetWorld())
-			{
-				const FVector SpawnLocation(0.0f, 0.0f, KicksPitchConstants::BallRadiusCm + 2.0f);
-				FActorSpawnParameters SpawnParams;
-				SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-				MatchBall = GetWorld()->SpawnActor<AKicksBall>(BallClass, SpawnLocation, FRotator::ZeroRotator, SpawnParams);
-			}
-
-			if (MatchBall)
-			{
-				KicksGS->SetMatchBall(MatchBall);
-			}
-
-			if (bAutoSpawnGoalVolumes)
-			{
-				SpawnGoalVolumesIfNeeded();
-			}
-
-			SetupRefereeManager(KicksGS);
-			SetupTeamManagersAndRoster(KicksGS);
-			PositionTeamsForKickoff();
 			KicksGS->SetMatchClockState(0.0f, EKicksMatchHalf::FirstHalf);
 		}
-
 		KicksGS->SetMatchPhase(EKicksMatchPhase::Playing);
 	}
+}
+
+void AKicksGameMode::PostLogin(APlayerController* NewPlayer)
+{
+	Super::PostLogin(NewPlayer);
+
+	EnsureMatchActorsInitialized();
+
+	AKicksTeamPlayerController* KicksPC = Cast<AKicksTeamPlayerController>(NewPlayer);
+	AKicksPlayerState* KicksPS = NewPlayer ? NewPlayer->GetPlayerState<AKicksPlayerState>() : nullptr;
+	const AKicksGameState* KicksGS = GetGameState<AKicksGameState>();
+	if (!KicksPC || !KicksPS || !KicksGS)
+	{
+		return;
+	}
+
+	bool bHomeTaken = false;
+	bool bAwayTaken = false;
+	for (APlayerState* PS : KicksGS->PlayerArray)
+	{
+		if (const AKicksPlayerState* ExistingPS = Cast<AKicksPlayerState>(PS))
+		{
+			if (ExistingPS == KicksPS)
+			{
+				continue;
+			}
+			if (ExistingPS->GetAssignedTeamSide() == EKicksTeamSide::Home)
+			{
+				bHomeTaken = true;
+			}
+			else if (ExistingPS->GetAssignedTeamSide() == EKicksTeamSide::Away)
+			{
+				bAwayTaken = true;
+			}
+		}
+	}
+
+	EKicksTeamSide AssignedSide = EKicksTeamSide::None;
+	if (!bHomeTaken)
+	{
+		AssignedSide = EKicksTeamSide::Home;
+	}
+	else if (!bAwayTaken)
+	{
+		AssignedSide = EKicksTeamSide::Away;
+	}
+
+	KicksPS->SetAssignedTeamSide(AssignedSide);
+
+	if (AssignedSide != EKicksTeamSide::None)
+	{
+		if (const AKicksTeamManager* TeamManager = KicksGS->GetTeamManager(AssignedSide))
+		{
+			if (AKicksAthleteCharacter* StartingAthlete = FindStartingAthleteForTeam(TeamManager))
+			{
+				KicksPC->SetActiveAthlete(StartingAthlete);
+			}
+		}
+	}
+}
+
+void AKicksGameMode::Logout(AController* Exiting)
+{
+	if (AKicksTeamPlayerController* KicksPC = Cast<AKicksTeamPlayerController>(Exiting))
+	{
+		if (AKicksAthleteCharacter* Controlled = KicksPC->GetActiveAthlete())
+		{
+			Controlled->SetHumanControlled(false);
+		}
+	}
+
+	Super::Logout(Exiting);
+}
+
+void AKicksGameMode::EnsureMatchActorsInitialized()
+{
+	if (!HasAuthority() || bMatchActorsInitialized)
+	{
+		return;
+	}
+
+	AKicksGameState* KicksGS = GetGameState<AKicksGameState>();
+	if (!KicksGS)
+	{
+		return;
+	}
+
+	bMatchActorsInitialized = true;
+
+	AKicksBall* MatchBall = Cast<AKicksBall>(UGameplayStatics::GetActorOfClass(this, AKicksBall::StaticClass()));
+	if (!MatchBall && BallClass && GetWorld())
+	{
+		const FVector SpawnLocation(0.0f, 0.0f, KicksPitchConstants::BallRadiusCm + 2.0f);
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+		MatchBall = GetWorld()->SpawnActor<AKicksBall>(BallClass, SpawnLocation, FRotator::ZeroRotator, SpawnParams);
+	}
+
+	if (MatchBall)
+	{
+		KicksGS->SetMatchBall(MatchBall);
+	}
+
+	if (bAutoSpawnGoalVolumes)
+	{
+		SpawnGoalVolumesIfNeeded();
+	}
+
+	SetupRefereeManager(KicksGS);
+	SetupTeamManagersAndRoster(KicksGS);
+	PositionTeamsForKickoff();
 }
 
 void AKicksGameMode::Tick(float DeltaTime)
@@ -341,6 +433,36 @@ void AKicksGameMode::FillTeamRosterToLimit(AKicksTeamManager* Manager, EKicksTea
 
 		Manager->RegisterAthlete(Spawned);
 	}
+}
+
+AKicksAthleteCharacter* AKicksGameMode::FindStartingAthleteForTeam(const AKicksTeamManager* Manager) const
+{
+	if (!Manager)
+	{
+		return nullptr;
+	}
+
+	AKicksAthleteCharacter* Fallback = nullptr;
+	for (AKicksAthleteCharacter* Candidate : Manager->GetRoster())
+	{
+		if (!Candidate || Candidate->IsSentOff() || Candidate->IsGoalkeeper())
+		{
+			continue;
+		}
+
+		if (!Fallback)
+		{
+			Fallback = Candidate;
+		}
+
+		// Prioriza atacante/meia ofensivo (slot 9 ou >= 8) para iniciar o kickoff
+		if (Candidate->GetFormationSlotIndex() >= 8)
+		{
+			return Candidate;
+		}
+	}
+
+	return Fallback;
 }
 
 void AKicksGameMode::ResetBallToCenter(AKicksGameState* KicksGS)

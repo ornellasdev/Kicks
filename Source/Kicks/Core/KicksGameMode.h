@@ -19,6 +19,8 @@ class KICKS_API AKicksGameMode : public AGameModeBase
 public:
 	AKicksGameMode();
 
+	virtual void PostLogin(APlayerController* NewPlayer) override;
+	virtual void Logout(AController* Exiting) override;
 	virtual void Tick(float DeltaTime) override;
 
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Match")
@@ -63,11 +65,14 @@ protected:
 private:
 	FTimerHandle GoalResetTimerHandle;
 	FTimerHandle HalfTimeTimerHandle;
+	bool bMatchActorsInitialized = false;
 
+	void EnsureMatchActorsInitialized();
 	void SpawnGoalVolumesIfNeeded();
 	void SetupRefereeManager(AKicksGameState* KicksGS);
 	void SetupTeamManagersAndRoster(AKicksGameState* KicksGS);
 	void FillTeamRosterToLimit(AKicksTeamManager* Manager, EKicksTeamSide Side);
+	AKicksAthleteCharacter* FindStartingAthleteForTeam(const AKicksTeamManager* Manager) const;
 	void ResetBallToCenter(AKicksGameState* KicksGS);
 	void ResetBallAfterGoal();
 	void StartSecondHalf();

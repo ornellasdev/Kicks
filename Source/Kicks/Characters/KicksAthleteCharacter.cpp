@@ -21,6 +21,9 @@ AKicksAthleteCharacter::AKicksAthleteCharacter(const FObjectInitializer& ObjectI
 {
 	PrimaryActorTick.bCanEverTick = false;
 	bReplicates = true;
+	bAlwaysRelevant = true;
+	SetNetUpdateFrequency(60.0f);
+	SetMinNetUpdateFrequency(20.0f);
 	AIControllerClass = AKicksAIController::StaticClass();
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 
@@ -182,7 +185,7 @@ void AKicksAthleteCharacter::ReleasePassIntent()
 	}
 }
 
-void AKicksAthleteCharacter::BeginShotIntent(EKicksShotType ShotType)
+void AKicksAthleteCharacter::BeginShotIntent(EKicksShotType ShotType, float HalfRttCompensationSec)
 {
 	if (PassingComponent && PassingComponent->IsChargingPass())
 	{
@@ -190,7 +193,7 @@ void AKicksAthleteCharacter::BeginShotIntent(EKicksShotType ShotType)
 	}
 	if (ShootingComponent)
 	{
-		ShootingComponent->BeginShotCharge(ShotType);
+		ShootingComponent->BeginShotCharge(ShotType, HalfRttCompensationSec);
 	}
 }
 

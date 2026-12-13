@@ -135,4 +135,7 @@ private:
 	void UpdateAIPositioning(AKicksAthleteCharacter* GK, const AKicksBall* Ball, const FVector& GoalCenter, float DeltaTime);
 	void EvaluateIncomingShot(AKicksAthleteCharacter* GK, const AKicksBall* Ball, const FVector& GoalCenter, float DeltaTime);
 	bool TryExecuteSave(AKicksAthleteCharacter* GK, AKicksBall* Ball, const FVector& GoalCenter, float EffectiveRadius);
+
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_OnGoalkeeperSave(EKicksSaveResult SaveResult, float IncomingBallSpeed);
 };

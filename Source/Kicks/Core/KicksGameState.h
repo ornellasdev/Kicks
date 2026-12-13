@@ -14,6 +14,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnKicksScoreChanged, int32, HomeSc
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnKicksGoalScored, EKicksTeamSide, ScoringTeam, AKicksAthleteCharacter*, Scorer);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnKicksMatchClockUpdated, float, ElapsedSeconds, EKicksMatchHalf, CurrentHalf, float, AddedStoppageSeconds);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnKicksMatchPhaseChanged, EKicksMatchPhase, NewPhase);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnKicksMatchBallChanged, AKicksBall*, NewBall);
 
 UCLASS()
 class KICKS_API AKicksGameState : public AGameStateBase
@@ -97,8 +98,11 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Kicks|Match")
 	FOnKicksMatchPhaseChanged OnMatchPhaseChanged;
 
+	UPROPERTY(BlueprintAssignable, Category = "Kicks|Match")
+	FOnKicksMatchBallChanged OnMatchBallChanged;
+
 protected:
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Match")
+	UPROPERTY(ReplicatedUsing = OnRep_MatchBall, BlueprintReadOnly, Category = "Kicks|Match")
 	TObjectPtr<AKicksBall> MatchBall;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Match")
@@ -136,4 +140,7 @@ protected:
 
 	UFUNCTION()
 	void OnRep_MatchPhase();
+
+	UFUNCTION()
+	void OnRep_MatchBall();
 };

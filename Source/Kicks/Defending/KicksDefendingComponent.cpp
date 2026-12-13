@@ -79,7 +79,7 @@ void UKicksDefendingComponent::PerformStandingTackle()
 		MoveComp->SetMovementLocked(true);
 	}
 
-	OnTackleExecuted.Broadcast(EKicksTackleType::Standing, bWonBall);
+	Multicast_OnTackleExecuted(EKicksTackleType::Standing, bWonBall);
 }
 
 void UKicksDefendingComponent::PerformSlidingTackle()
@@ -146,7 +146,7 @@ void UKicksDefendingComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 			if (TryDispossessBall(Athlete, SlideDirection, EffectiveReach, 980.0f))
 			{
 				bSlideWonBall = true;
-				OnTackleExecuted.Broadcast(EKicksTackleType::Sliding, true);
+				Multicast_OnTackleExecuted(EKicksTackleType::Sliding, true);
 			}
 			else if (!bSlideCommittedFoul)
 			{
@@ -159,7 +159,7 @@ void UKicksDefendingComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 		{
 			if (!bSlideWonBall)
 			{
-				OnTackleExecuted.Broadcast(EKicksTackleType::Sliding, false);
+				Multicast_OnTackleExecuted(EKicksTackleType::Sliding, false);
 			}
 
 			DefendState = EKicksDefendState::Recovering;
@@ -318,4 +318,9 @@ void UKicksDefendingComponent::UpdateJockeyFacing(AKicksAthleteCharacter* Athlet
 	const FRotator DesiredRot = ToBallXY.Rotation();
 	const FRotator SmoothedRot = FMath::RInterpTo(Athlete->GetActorRotation(), DesiredRot, DeltaTime, JockeyRotationSpeed);
 	Athlete->SetActorRotation(FRotator(0.0f, SmoothedRot.Yaw, 0.0f));
+}
+
+void UKicksDefendingComponent::Multicast_OnTackleExecuted_Implementation(EKicksTackleType TackleType, bool bWonBall)
+{
+	OnTackleExecuted.Broadcast(TackleType, bWonBall);
 }

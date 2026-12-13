@@ -5,11 +5,20 @@
 #include "Characters/KicksAttributeComponent.h"
 #include "Core/KicksGameState.h"
 #include "Engine/World.h"
+#include "Net/UnrealNetwork.h"
+#include "Networking/KicksNetStatics.h"
 
 UKicksShootingComponent::UKicksShootingComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
 	SetIsReplicatedByDefault(true);
+}
+
+void UKicksShootingComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(UKicksShootingComponent, ShotState);
 }
 
 void UKicksShootingComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -49,13 +58,13 @@ void UKicksShootingComponent::TickComponent(float DeltaTime, ELevelTick TickType
 	}
 }
 
-void UKicksShootingComponent::BeginShotCharge(EKicksShotType ShotType)
+void UKicksShootingComponent::BeginShotCharge(EKicksShotType ShotType, float HalfRttCompensationSec)
 {
 	if (ShotState == EKicksShotState::WindUp)
 	{
 		if (!bTimingAttempted)
 		{
-			EvaluateSecondTapTiming();
+			EvaluateSecondTapTiming(HalfRttCompensationSec);
 		}
 		return;
 	}
@@ -123,7 +132,7 @@ void UKicksShootingComponent::CancelShot()
 	OnShotChargeChanged.Broadcast(0.0f, false);
 }
 
-void UKicksShootingComponent::EvaluateSecondTapTiming()
+void UKicksShootingComponent::EvaluateSecondTapTiming(float HalfRttCompensationSec)
 {
 	bTimingAttempted = true;
 
@@ -132,7 +141,7 @@ void UKicksShootingComponent::EvaluateSecondTapTiming()
 	const bool bColdBlooded = AttrComp && AttrComp->HasPlayStyle(EKicksPlayStyle::ColdBlooded);
 
 	const float PerfectHalfWindow = bColdBlooded ? ColdBloodedPerfectHalfWindowSec : PerfectTimingHalfWindowSec;
-	const float DeltaToImpact = FMath::Abs(WindUpRemaining);
+	const float DeltaToImpact = UKicksNetStatics::ComputeCompensatedTimingDeltaSec(WindUpRemaining, HalfRttCompensationSec);
 
 	if (DeltaToImpact <= PerfectHalfWindow)
 	{
@@ -275,7 +284,12 @@ void UKicksShootingComponent::ExecuteShot(const FKicksShotRequest& Request)
 
 	const FVector LaunchVelocity = (FinalDir * HorizontalSpeed) + FVector(0.0f, 0.0f, LoftSpeedZ);
 	MatchBall->ApplyKickImpulse(LaunchVelocity, SpinRad, Athlete, 0.25f, true);
-	OnShotExecuted.Broadcast(Request.ShotType, Request.TimingResult, Power01);
+	Multicast_OnShotExecuted(Request.ShotType, Request.TimingResult, Power01);
+}
+
+void UKicksShootingComponent::Multicast_OnShotExecuted_Implementation(EKicksShotType ShotType, EKicksTimingResult TimingResult, float FinalPower01)
+{
+	OnShotExecuted.Broadcast(ShotType, TimingResult, FinalPower01);
 }
 
 AKicksBall* UKicksShootingComponent::ResolveMatchBall() const

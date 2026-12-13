@@ -385,7 +385,12 @@ void UKicksDribblingComponent::ExecuteSkillMove(EKicksSkillMoveType SkillType, f
 	SkillCooldownRemaining = SkillCooldownSeconds;
 	SkillCancelableRemaining = SkillCancelableWindowSeconds;
 
-	OnSkillMoveExecuted.Broadcast(SkillType, bSpamPenalized);
+	Multicast_OnSkillMoveExecuted(SkillType, bSpamPenalized);
+}
+
+void UKicksDribblingComponent::Multicast_OnSkillMoveExecuted_Implementation(EKicksSkillMoveType SkillMove, bool bSpamPenalized)
+{
+	OnSkillMoveExecuted.Broadcast(SkillMove, bSpamPenalized);
 }
 
 AKicksBall* UKicksDribblingComponent::ResolveMatchBall() const

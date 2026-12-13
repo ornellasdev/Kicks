@@ -4,12 +4,15 @@
 #include "Camera/KicksCameraRig.h"
 #include "Characters/KicksAthleteCharacter.h"
 #include "Core/KicksGameState.h"
+#include "Core/KicksPlayerState.h"
 #include "Core/KicksTypes.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Goalkeeper/KicksGoalkeeperComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Net/UnrealNetwork.h"
+#include "Networking/KicksNetStatics.h"
 #include "Shooting/KicksShootingComponent.h"
 #include "Tactics/KicksTeamManager.h"
 
@@ -19,19 +22,50 @@ AKicksTeamPlayerController::AKicksTeamPlayerController()
 	CameraRigClass = AKicksCameraRig::StaticClass();
 }
 
+void AKicksTeamPlayerController::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(AKicksTeamPlayerController, ActiveAthlete);
+}
+
 void AKicksTeamPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
 
-	if (UEnhancedInputLocalPlayerSubsystem* InputSubsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
+	if (IsLocalController())
 	{
-		if (GlobalMappingContext)
+		if (UEnhancedInputLocalPlayerSubsystem* InputSubsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 		{
-			InputSubsystem->AddMappingContext(GlobalMappingContext, 0);
+			if (GlobalMappingContext)
+			{
+				InputSubsystem->AddMappingContext(GlobalMappingContext, 0);
+			}
+		}
+
+		if (const UWorld* World = GetWorld())
+		{
+			if (AKicksGameState* KicksGS = World->GetGameState<AKicksGameState>())
+			{
+				KicksGS->OnMatchBallChanged.AddDynamic(this, &AKicksTeamPlayerController::HandleMatchBallChanged);
+			}
+		}
+
+		InitializeCameraRig();
+	}
+}
+
+void AKicksTeamPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (const UWorld* World = GetWorld())
+	{
+		if (AKicksGameState* KicksGS = World->GetGameState<AKicksGameState>())
+		{
+			KicksGS->OnMatchBallChanged.RemoveDynamic(this, &AKicksTeamPlayerController::HandleMatchBallChanged);
 		}
 	}
 
-	InitializeCameraRig();
+	Super::EndPlay(EndPlayReason);
 }
 
 void AKicksTeamPlayerController::OnPossess(APawn* InPawn)
@@ -141,6 +175,11 @@ void AKicksTeamPlayerController::SetupInputComponent()
 
 void AKicksTeamPlayerController::SetActiveAthlete(AKicksAthleteCharacter* NewAthlete)
 {
+	if (!HasAuthority())
+	{
+		return;
+	}
+
 	if (ActiveAthlete && ActiveAthlete != NewAthlete)
 	{
 		ActiveAthlete->SetHumanControlled(false);
@@ -160,12 +199,19 @@ void AKicksTeamPlayerController::SetActiveAthlete(AKicksAthleteCharacter* NewAth
 	RefreshCameraTargets();
 }
 
+void AKicksTeamPlayerController::OnRep_ActiveAthlete()
+{
+	RefreshCameraTargets();
+}
+
+void AKicksTeamPlayerController::HandleMatchBallChanged(AKicksBall* NewBall)
+{
+	RefreshCameraTargets();
+}
+
 void AKicksTeamPlayerController::TriggerQuickTactic(EKicksQuickTacticToggle Toggle)
 {
-	if (AKicksTeamManager* TeamManager = ResolveTeamManager())
-	{
-		TeamManager->ToggleQuickTactic(Toggle);
-	}
+	Server_ToggleQuickTactic(Toggle);
 }
 
 void AKicksTeamPlayerController::InitializeCameraRig()
@@ -199,16 +245,7 @@ void AKicksTeamPlayerController::RefreshCameraTargets()
 		return;
 	}
 
-	AKicksBall* MatchBall = nullptr;
-	if (const UWorld* World = GetWorld())
-	{
-		if (const AKicksGameState* KicksGS = World->GetGameState<AKicksGameState>())
-		{
-			MatchBall = KicksGS->GetMatchBall();
-		}
-	}
-
-	if (MatchBall)
+	if (AKicksBall* MatchBall = ResolveMatchBall())
 	{
 		CameraRig->SetPrimaryTarget(MatchBall);
 		CameraRig->SetSecondaryTarget(ActiveAthlete);
@@ -220,48 +257,55 @@ void AKicksTeamPlayerController::RefreshCameraTargets()
 	}
 }
 
-void AKicksTeamPlayerController::HandleMove(const FInputActionValue& Value)
+bool AKicksTeamPlayerController::CanControlAthleteOnServer(const AKicksAthleteCharacter* Athlete) const
 {
-	if (!ActiveAthlete)
+	if (!HasAuthority() || !Athlete || Athlete->IsSentOff())
+	{
+		return false;
+	}
+
+	if (const AKicksPlayerState* KicksPS = GetPlayerState<AKicksPlayerState>())
+	{
+		if (KicksPS->GetAssignedTeamSide() != EKicksTeamSide::None)
+		{
+			return Athlete->GetTeamSide() == KicksPS->GetAssignedTeamSide();
+		}
+	}
+
+	return true;
+}
+
+// ============================================================================
+// Server-Authoritative RPC Implementations
+// ============================================================================
+
+void AKicksTeamPlayerController::Server_SetMoveIntent_Implementation(const FVector2D& WorldMoveAxis)
+{
+	if (CanControlAthleteOnServer(ActiveAthlete))
+	{
+		ActiveAthlete->ApplyMoveIntent(WorldMoveAxis);
+	}
+}
+
+void AKicksTeamPlayerController::Server_SetSprintIntent_Implementation(bool bWantsSprint)
+{
+	if (CanControlAthleteOnServer(ActiveAthlete))
+	{
+		ActiveAthlete->SetSprintIntent(bWantsSprint);
+	}
+}
+
+void AKicksTeamPlayerController::Server_SetShieldOrJockeyIntent_Implementation(bool bPressed)
+{
+	if (!CanControlAthleteOnServer(ActiveAthlete))
 	{
 		return;
 	}
 
-	const FVector2D MoveAxis = Value.Get<FVector2D>();
-	// Mapeamento relativo à câmera competitiva lateral (+X = direita do campo, +Y = fundo/cima da tela)
-	ActiveAthlete->ApplyMoveIntent(MoveAxis);
-}
-
-void AKicksTeamPlayerController::HandleMoveCompleted(const FInputActionValue& Value)
-{
-	if (ActiveAthlete)
+	if (!bPressed)
 	{
-		ActiveAthlete->ApplyMoveIntent(FVector2D::ZeroVector);
-	}
-}
-
-void AKicksTeamPlayerController::HandleSprintStarted(const FInputActionValue& Value)
-{
-	bSprintHeld = true;
-	if (ActiveAthlete)
-	{
-		ActiveAthlete->SetSprintIntent(true);
-	}
-}
-
-void AKicksTeamPlayerController::HandleSprintCompleted(const FInputActionValue& Value)
-{
-	bSprintHeld = false;
-	if (ActiveAthlete)
-	{
-		ActiveAthlete->SetSprintIntent(false);
-	}
-}
-
-void AKicksTeamPlayerController::HandleShieldStarted(const FInputActionValue& Value)
-{
-	if (!ActiveAthlete)
-	{
+		ActiveAthlete->SetShieldIntent(false);
+		ActiveAthlete->SetJockeyIntent(false);
 		return;
 	}
 
@@ -275,12 +319,243 @@ void AKicksTeamPlayerController::HandleShieldStarted(const FInputActionValue& Va
 	}
 }
 
+void AKicksTeamPlayerController::Server_BeginPass_Implementation(EKicksPassType PassType)
+{
+	if (CanControlAthleteOnServer(ActiveAthlete))
+	{
+		ActiveAthlete->BeginPassIntent(PassType);
+	}
+}
+
+void AKicksTeamPlayerController::Server_ReleasePass_Implementation()
+{
+	if (CanControlAthleteOnServer(ActiveAthlete))
+	{
+		ActiveAthlete->ReleasePassIntent();
+	}
+}
+
+void AKicksTeamPlayerController::Server_BeginShot_Implementation(EKicksShotType ShotType)
+{
+	if (!CanControlAthleteOnServer(ActiveAthlete))
+	{
+		return;
+	}
+
+	const float HalfRttSec = UKicksNetStatics::GetPlayerPingMs(this) * 0.0005f;
+	ActiveAthlete->BeginShotIntent(ShotType, HalfRttSec);
+}
+
+void AKicksTeamPlayerController::Server_ReleaseShot_Implementation()
+{
+	if (CanControlAthleteOnServer(ActiveAthlete))
+	{
+		ActiveAthlete->ReleaseShotIntent();
+	}
+}
+
+void AKicksTeamPlayerController::Server_CancelAction_Implementation()
+{
+	if (CanControlAthleteOnServer(ActiveAthlete))
+	{
+		ActiveAthlete->CancelActionIntent();
+	}
+}
+
+void AKicksTeamPlayerController::Server_SkillStick_Implementation(const FVector2D& WorldStickAxis, bool bL1Held, bool bSprintHeldParam)
+{
+	if (CanControlAthleteOnServer(ActiveAthlete) && ActiveAthlete->HasBallControl())
+	{
+		ActiveAthlete->ApplySkillStickIntent(WorldStickAxis, bL1Held, bSprintHeldParam);
+	}
+}
+
+void AKicksTeamPlayerController::Server_ResetSkillStick_Implementation()
+{
+	if (CanControlAthleteOnServer(ActiveAthlete))
+	{
+		ActiveAthlete->ResetSkillStickIntent();
+	}
+}
+
+void AKicksTeamPlayerController::Server_TriggerFlickUp_Implementation()
+{
+	if (CanControlAthleteOnServer(ActiveAthlete) && ActiveAthlete->HasBallControl())
+	{
+		ActiveAthlete->TriggerFlickUpIntent();
+	}
+}
+
+void AKicksTeamPlayerController::Server_PerformTackle_Implementation(EKicksTackleType TackleType)
+{
+	if (!CanControlAthleteOnServer(ActiveAthlete))
+	{
+		return;
+	}
+
+	if (TackleType == EKicksTackleType::Standing)
+	{
+		ActiveAthlete->PerformStandingTackleIntent();
+	}
+	else
+	{
+		ActiveAthlete->PerformSlidingTackleIntent();
+	}
+}
+
+void AKicksTeamPlayerController::Server_SetGoalkeeperRush_Implementation(bool bRushing)
+{
+	if (!CanControlAthleteOnServer(ActiveAthlete))
+	{
+		return;
+	}
+
+	if (UKicksGoalkeeperComponent* TeamGK = ResolveTeamGoalkeeper())
+	{
+		TeamGK->SetRushingOut(bRushing);
+	}
+}
+
+void AKicksTeamPlayerController::Server_SetGoalkeeperManualMove_Implementation(const FVector2D& WorldStickAxis)
+{
+	if (!CanControlAthleteOnServer(ActiveAthlete))
+	{
+		return;
+	}
+
+	if (UKicksGoalkeeperComponent* TeamGK = ResolveTeamGoalkeeper())
+	{
+		TeamGK->SetManualMoveInput(WorldStickAxis);
+	}
+}
+
+void AKicksTeamPlayerController::Server_SwitchAthleteClosest_Implementation()
+{
+	if (!CanControlAthleteOnServer(ActiveAthlete))
+	{
+		return;
+	}
+
+	const AKicksTeamManager* TeamManager = ResolveTeamManager();
+	const AKicksBall* MatchBall = ResolveMatchBall();
+	if (TeamManager && MatchBall && !TeamManager->DoesTeamHavePossession(MatchBall))
+	{
+		if (AKicksAthleteCharacter* ClosestDef = TeamManager->FindClosestOutfieldAthleteToPoint(MatchBall->GetActorLocation(), ActiveAthlete))
+		{
+			SetActiveAthlete(ClosestDef);
+		}
+	}
+}
+
+void AKicksTeamPlayerController::Server_SwitchAthleteDirectional_Implementation(const FVector2D& WorldStickAxis)
+{
+	if (!CanControlAthleteOnServer(ActiveAthlete))
+	{
+		return;
+	}
+
+	if (const AKicksTeamManager* TeamManager = ResolveTeamManager())
+	{
+		if (AKicksAthleteCharacter* NextCandidate = TeamManager->FindDirectionalSwitchCandidate(ActiveAthlete, WorldStickAxis))
+		{
+			SetActiveAthlete(NextCandidate);
+		}
+	}
+}
+
+void AKicksTeamPlayerController::Server_IssueTeammateRun_Implementation(EKicksAIRunCommand Command)
+{
+	if (!CanControlAthleteOnServer(ActiveAthlete) || !ActiveAthlete->HasBallControl())
+	{
+		return;
+	}
+
+	if (const AKicksTeamManager* TeamManager = ResolveTeamManager())
+	{
+		const FVector LookDir = ActiveAthlete->GetLastMoveIntentWorld().IsNearlyZero()
+			? ActiveAthlete->GetActorForwardVector()
+			: ActiveAthlete->GetLastMoveIntentWorld();
+
+		if (AKicksAthleteCharacter* Target = TeamManager->FindTeammateInLookCone(ActiveAthlete, LookDir))
+		{
+			if (UKicksTacticalAIComponent* TargetAI = Target->GetTacticalAIComponent())
+			{
+				TargetAI->IssueRunCommand(Command);
+			}
+		}
+	}
+}
+
+void AKicksTeamPlayerController::Server_CycleTacticPlan_Implementation(int32 Direction)
+{
+	if (AKicksTeamManager* TeamManager = ResolveTeamManager())
+	{
+		TeamManager->CycleTacticPlan(Direction);
+	}
+}
+
+void AKicksTeamPlayerController::Server_ToggleQuickTactic_Implementation(EKicksQuickTacticToggle Toggle)
+{
+	if (AKicksTeamManager* TeamManager = ResolveTeamManager())
+	{
+		TeamManager->ToggleQuickTactic(Toggle);
+	}
+}
+
+// ============================================================================
+// Enhanced Input Handlers (Local Client -> Server RPC)
+// ============================================================================
+
+void AKicksTeamPlayerController::HandleMove(const FInputActionValue& Value)
+{
+	if (!ActiveAthlete)
+	{
+		return;
+	}
+
+	const FVector2D MoveAxis = Value.Get<FVector2D>();
+	Server_SetMoveIntent(MoveAxis);
+}
+
+void AKicksTeamPlayerController::HandleMoveCompleted(const FInputActionValue& Value)
+{
+	if (ActiveAthlete)
+	{
+		Server_SetMoveIntent(FVector2D::ZeroVector);
+	}
+}
+
+void AKicksTeamPlayerController::HandleSprintStarted(const FInputActionValue& Value)
+{
+	bSprintHeld = true;
+	if (ActiveAthlete)
+	{
+		Server_SetSprintIntent(true);
+	}
+}
+
+void AKicksTeamPlayerController::HandleSprintCompleted(const FInputActionValue& Value)
+{
+	bSprintHeld = false;
+	if (ActiveAthlete)
+	{
+		Server_SetSprintIntent(false);
+	}
+}
+
+void AKicksTeamPlayerController::HandleShieldStarted(const FInputActionValue& Value)
+{
+	if (ActiveAthlete)
+	{
+		Server_SetShieldOrJockeyIntent(true);
+	}
+}
+
 void AKicksTeamPlayerController::HandleShieldCompleted(const FInputActionValue& Value)
 {
 	if (ActiveAthlete)
 	{
-		ActiveAthlete->SetShieldIntent(false);
-		ActiveAthlete->SetJockeyIntent(false);
+		Server_SetShieldOrJockeyIntent(false);
 	}
 }
 
@@ -288,7 +563,7 @@ void AKicksTeamPlayerController::HandlePassShortStarted(const FInputActionValue&
 {
 	if (ActiveAthlete)
 	{
-		ActiveAthlete->BeginPassIntent(EKicksPassType::Short);
+		Server_BeginPass(EKicksPassType::Short);
 	}
 }
 
@@ -301,11 +576,11 @@ void AKicksTeamPlayerController::HandlePassThroughStarted(const FInputActionValu
 
 	if (ActiveAthlete->IsInOffensiveActionRange())
 	{
-		ActiveAthlete->BeginPassIntent(EKicksPassType::Through);
+		Server_BeginPass(EKicksPassType::Through);
 	}
-	else if (UKicksGoalkeeperComponent* TeamGK = ResolveTeamGoalkeeper())
+	else
 	{
-		TeamGK->SetRushingOut(true);
+		Server_SetGoalkeeperRush(true);
 	}
 }
 
@@ -313,11 +588,8 @@ void AKicksTeamPlayerController::HandlePassThroughReleased(const FInputActionVal
 {
 	if (ActiveAthlete)
 	{
-		ActiveAthlete->ReleasePassIntent();
-	}
-	if (UKicksGoalkeeperComponent* TeamGK = ResolveTeamGoalkeeper())
-	{
-		TeamGK->SetRushingOut(false);
+		Server_ReleasePass();
+		Server_SetGoalkeeperRush(false);
 	}
 }
 
@@ -330,11 +602,11 @@ void AKicksTeamPlayerController::HandleCrossStarted(const FInputActionValue& Val
 
 	if (ActiveAthlete->IsInOffensiveActionRange())
 	{
-		ActiveAthlete->BeginPassIntent(EKicksPassType::Cross);
+		Server_BeginPass(EKicksPassType::Cross);
 	}
 	else
 	{
-		ActiveAthlete->PerformSlidingTackleIntent();
+		Server_PerformTackle(EKicksTackleType::Sliding);
 	}
 }
 
@@ -342,7 +614,7 @@ void AKicksTeamPlayerController::HandlePassReleased(const FInputActionValue& Val
 {
 	if (ActiveAthlete)
 	{
-		ActiveAthlete->ReleasePassIntent();
+		Server_ReleasePass();
 	}
 }
 
@@ -362,11 +634,11 @@ void AKicksTeamPlayerController::HandleShootStarted(const FInputActionValue& Val
 			? EKicksShotType::Finesse
 			: (bChipModifierHeld ? EKicksShotType::Chip : EKicksShotType::Standard);
 
-		ActiveAthlete->BeginShotIntent(ShotType);
+		Server_BeginShot(ShotType);
 	}
 	else
 	{
-		ActiveAthlete->PerformStandingTackleIntent();
+		Server_PerformTackle(EKicksTackleType::Standing);
 	}
 }
 
@@ -374,7 +646,7 @@ void AKicksTeamPlayerController::HandleShootReleased(const FInputActionValue& Va
 {
 	if (ActiveAthlete)
 	{
-		ActiveAthlete->ReleaseShotIntent();
+		Server_ReleaseShot();
 	}
 }
 
@@ -382,24 +654,9 @@ void AKicksTeamPlayerController::HandleFinesseModStarted(const FInputActionValue
 {
 	bFinesseModifierHeld = true;
 
-	if (!ActiveAthlete || !ActiveAthlete->HasBallControl())
+	if (ActiveAthlete && ActiveAthlete->HasBallControl())
 	{
-		return;
-	}
-
-	if (const AKicksTeamManager* TeamManager = ResolveTeamManager())
-	{
-		const FVector LookDir = ActiveAthlete->GetLastMoveIntentWorld().IsNearlyZero()
-			? ActiveAthlete->GetActorForwardVector()
-			: ActiveAthlete->GetLastMoveIntentWorld();
-
-		if (AKicksAthleteCharacter* Target = TeamManager->FindTeammateInLookCone(ActiveAthlete, LookDir))
-		{
-			if (UKicksTacticalAIComponent* TargetAI = Target->GetTacticalAIComponent())
-			{
-				TargetAI->IssueRunCommand(EKicksAIRunCommand::CallShortSupport);
-			}
-		}
+		Server_IssueTeammateRun(EKicksAIRunCommand::CallShortSupport);
 	}
 }
 
@@ -417,38 +674,15 @@ void AKicksTeamPlayerController::HandleChipModStarted(const FInputActionValue& V
 		return;
 	}
 
-	AKicksTeamManager* TeamManager = ResolveTeamManager();
-	if (!TeamManager)
-	{
-		return;
-	}
-
 	if (ActiveAthlete->HasBallControl())
 	{
-		const FVector LookDir = ActiveAthlete->GetLastMoveIntentWorld().IsNearlyZero()
-			? ActiveAthlete->GetActorForwardVector()
-			: ActiveAthlete->GetLastMoveIntentWorld();
-
-		if (AKicksAthleteCharacter* Target = TeamManager->FindTeammateInLookCone(ActiveAthlete, LookDir))
-		{
-			if (UKicksTacticalAIComponent* TargetAI = Target->GetTacticalAIComponent())
-			{
-				TargetAI->IssueRunCommand(EKicksAIRunCommand::TriggerRunInBehind);
-			}
-		}
+		Server_IssueTeammateRun(EKicksAIRunCommand::TriggerRunInBehind);
 		return;
 	}
 
 	if (!ActiveAthlete->IsInOffensiveActionRange())
 	{
-		const AKicksBall* MatchBall = ResolveMatchBall();
-		if (MatchBall && !TeamManager->DoesTeamHavePossession(MatchBall))
-		{
-			if (AKicksAthleteCharacter* ClosestDef = TeamManager->FindClosestOutfieldAthleteToPoint(MatchBall->GetActorLocation(), ActiveAthlete))
-			{
-				SetActiveAthlete(ClosestDef);
-			}
-		}
+		Server_SwitchAthleteClosest();
 	}
 }
 
@@ -461,7 +695,7 @@ void AKicksTeamPlayerController::HandleCancelAction(const FInputActionValue& Val
 {
 	if (ActiveAthlete)
 	{
-		ActiveAthlete->CancelActionIntent();
+		Server_CancelAction();
 	}
 }
 
@@ -476,29 +710,20 @@ void AKicksTeamPlayerController::HandleSkillStickTriggered(const FInputActionVal
 
 	if (bRightStickClickHeld && !ActiveAthlete->HasBallControl())
 	{
-		if (UKicksGoalkeeperComponent* TeamGK = ResolveTeamGoalkeeper())
-		{
-			TeamGK->SetManualMoveInput(StickAxis);
-		}
+		Server_SetGoalkeeperManualMove(StickAxis);
 		return;
 	}
 
 	if (ActiveAthlete->HasBallControl())
 	{
-		ActiveAthlete->ApplySkillStickIntent(StickAxis, bChipModifierHeld, bSprintHeld);
+		Server_SkillStick(StickAxis, bChipModifierHeld, bSprintHeld);
 		return;
 	}
 
 	if (!bDirectionalSwitchConsumed && StickAxis.Size() >= 0.65f)
 	{
-		if (const AKicksTeamManager* TeamManager = ResolveTeamManager())
-		{
-			if (AKicksAthleteCharacter* NextCandidate = TeamManager->FindDirectionalSwitchCandidate(ActiveAthlete, StickAxis))
-			{
-				bDirectionalSwitchConsumed = true;
-				SetActiveAthlete(NextCandidate);
-			}
-		}
+		bDirectionalSwitchConsumed = true;
+		Server_SwitchAthleteDirectional(StickAxis);
 	}
 }
 
@@ -507,11 +732,8 @@ void AKicksTeamPlayerController::HandleSkillStickCompleted(const FInputActionVal
 	bDirectionalSwitchConsumed = false;
 	if (ActiveAthlete)
 	{
-		ActiveAthlete->ResetSkillStickIntent();
-	}
-	if (UKicksGoalkeeperComponent* TeamGK = ResolveTeamGoalkeeper())
-	{
-		TeamGK->SetManualMoveInput(FVector2D::ZeroVector);
+		Server_ResetSkillStick();
+		Server_SetGoalkeeperManualMove(FVector2D::ZeroVector);
 	}
 }
 
@@ -520,33 +742,27 @@ void AKicksTeamPlayerController::HandleFlickUpStarted(const FInputActionValue& V
 	bRightStickClickHeld = true;
 	if (ActiveAthlete && ActiveAthlete->HasBallControl())
 	{
-		ActiveAthlete->TriggerFlickUpIntent();
+		Server_TriggerFlickUp();
 	}
 }
 
 void AKicksTeamPlayerController::HandleFlickUpCompleted(const FInputActionValue& Value)
 {
 	bRightStickClickHeld = false;
-	if (UKicksGoalkeeperComponent* TeamGK = ResolveTeamGoalkeeper())
+	if (ActiveAthlete)
 	{
-		TeamGK->SetManualMoveInput(FVector2D::ZeroVector);
+		Server_SetGoalkeeperManualMove(FVector2D::ZeroVector);
 	}
 }
 
 void AKicksTeamPlayerController::HandleTacticCycleLeft(const FInputActionValue& Value)
 {
-	if (AKicksTeamManager* TeamManager = ResolveTeamManager())
-	{
-		TeamManager->CycleTacticPlan(-1);
-	}
+	Server_CycleTacticPlan(-1);
 }
 
 void AKicksTeamPlayerController::HandleTacticCycleRight(const FInputActionValue& Value)
 {
-	if (AKicksTeamManager* TeamManager = ResolveTeamManager())
-	{
-		TeamManager->CycleTacticPlan(1);
-	}
+	Server_CycleTacticPlan(1);
 }
 
 void AKicksTeamPlayerController::HandleTacticOffenseQuick(const FInputActionValue& Value)
@@ -589,6 +805,10 @@ AKicksTeamManager* AKicksTeamPlayerController::ResolveTeamManager() const
 			if (ActiveAthlete)
 			{
 				return KicksGS->GetTeamManager(ActiveAthlete->GetTeamSide());
+			}
+			if (const AKicksPlayerState* KicksPS = GetPlayerState<AKicksPlayerState>())
+			{
+				return KicksGS->GetTeamManager(KicksPS->GetAssignedTeamSide());
 			}
 		}
 	}

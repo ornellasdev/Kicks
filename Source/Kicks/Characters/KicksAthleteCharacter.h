@@ -47,7 +47,7 @@ public:
 	void ReleasePassIntent();
 
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Input")
-	void BeginShotIntent(EKicksShotType ShotType);
+	void BeginShotIntent(EKicksShotType ShotType, float HalfRttCompensationSec = 0.0f);
 
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Input")
 	void ReleaseShotIntent();

@@ -24,11 +24,12 @@ class KICKS_API UKicksShootingComponent : public UActorComponent
 public:
 	UKicksShootingComponent();
 
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 	/** Inicia carga se Idle, ou avalia o 2º toque de Timing se já estiver em WindUp. */
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Shooting")
-	void BeginShotCharge(EKicksShotType ShotType);
+	void BeginShotCharge(EKicksShotType ShotType, float HalfRttCompensationSec = 0.0f);
 
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Shooting")
 	void ReleaseShotCharge();
@@ -120,8 +121,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Profiles")
 	float ChipBackspinRad = 22.0f;
 
-private:
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Shooting")
 	EKicksShotState ShotState = EKicksShotState::Idle;
+
+private:
 	EKicksShotType PendingShotType = EKicksShotType::Standard;
 	EKicksTimingResult PendingTimingResult = EKicksTimingResult::None;
 
@@ -131,7 +134,10 @@ private:
 	bool bTimingAttempted = false;
 	FVector LockedAimDirection = FVector::ForwardVector;
 
-	void EvaluateSecondTapTiming();
+	void EvaluateSecondTapTiming(float HalfRttCompensationSec);
 	void ExecuteShot(const FKicksShotRequest& Request);
 	AKicksBall* ResolveMatchBall() const;
+
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_OnShotExecuted(EKicksShotType ShotType, EKicksTimingResult TimingResult, float FinalPower01);
 };

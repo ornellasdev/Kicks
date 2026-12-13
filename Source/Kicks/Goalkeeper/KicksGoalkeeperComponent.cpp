@@ -407,7 +407,7 @@ bool UKicksGoalkeeperComponent::TryExecuteSave(
 		Ball->SetControlledVelocity(FVector::ZeroVector, GK);
 		GKState = EKicksGoalkeeperState::HoldingBall;
 		StateTimerRemaining = HoldingBallDurationSec;
-		OnGoalkeeperSave.Broadcast(EKicksSaveResult::Caught, IncomingSpeed);
+		Multicast_OnGoalkeeperSave(EKicksSaveResult::Caught, IncomingSpeed);
 		return true;
 	}
 
@@ -419,6 +419,11 @@ bool UKicksGoalkeeperComponent::TryExecuteSave(
 	Ball->ApplyKickImpulse(ParryDir * ParrySpeed, FVector::ZeroVector, GK, 0.30f, true);
 	GKState = EKicksGoalkeeperState::Recovering;
 	StateTimerRemaining = DiveRecoverySec;
-	OnGoalkeeperSave.Broadcast(EKicksSaveResult::Parried, IncomingSpeed);
+	Multicast_OnGoalkeeperSave(EKicksSaveResult::Parried, IncomingSpeed);
 	return true;
+}
+
+void UKicksGoalkeeperComponent::Multicast_OnGoalkeeperSave_Implementation(EKicksSaveResult SaveResult, float IncomingBallSpeed)
+{
+	OnGoalkeeperSave.Broadcast(SaveResult, IncomingBallSpeed);
 }
