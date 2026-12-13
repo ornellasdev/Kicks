@@ -1,0 +1,179 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "KicksTypes.generated.h"
+
+UENUM(BlueprintType)
+enum class EKicksMatchPhase : uint8
+{
+	PreMatch    UMETA(DisplayName = "Pre-Match"),
+	Kickoff     UMETA(DisplayName = "Kickoff"),
+	Playing     UMETA(DisplayName = "Playing"),
+	GoalScored  UMETA(DisplayName = "Goal Scored"),
+	SetPiece    UMETA(DisplayName = "Set Piece"),
+	HalfTime    UMETA(DisplayName = "Half Time"),
+	FullTime    UMETA(DisplayName = "Full Time")
+};
+
+UENUM(BlueprintType)
+enum class EKicksCameraMode : uint8
+{
+	CompetitiveWide UMETA(DisplayName = "Competitive Wide"),
+	ProThirdPerson  UMETA(DisplayName = "Pro Third Person (Clubs)"),
+	Broadcast       UMETA(DisplayName = "Broadcast (Spectator)")
+};
+
+UENUM(BlueprintType)
+enum class EKicksTacticPlan : uint8
+{
+	Defensive  UMETA(DisplayName = "Defensive"),
+	Balanced   UMETA(DisplayName = "Balanced"),
+	Attacking  UMETA(DisplayName = "Attacking")
+};
+
+UENUM(BlueprintType)
+enum class EKicksTimingResult : uint8
+{
+	None         UMETA(DisplayName = "None (Standard Shot)"),
+	GreenPerfect UMETA(DisplayName = "Green Neon (Perfect)"),
+	YellowOk     UMETA(DisplayName = "Yellow (Regular)"),
+	RedMistimed  UMETA(DisplayName = "Red (Mistimed)")
+};
+
+UENUM(BlueprintType)
+enum class EKicksPlayStyle : uint8
+{
+	None             UMETA(DisplayName = "None"),
+	FirstTimePass    UMETA(DisplayName = "First-Time Pass"),
+	IncisiveThrough  UMETA(DisplayName = "Incisive Through Ball"),
+	FinesseShot      UMETA(DisplayName = "Finesse Shot"),
+	ColdBlooded      UMETA(DisplayName = "Cold Blooded (Timing)"),
+	SilkFirstTouch   UMETA(DisplayName = "Silk First Touch"),
+	Anticipation     UMETA(DisplayName = "Anticipation"),
+	ShieldTank       UMETA(DisplayName = "Shield Tank"),
+	OneOnOneWall     UMETA(DisplayName = "1v1 Wall (GK)")
+};
+
+/**
+ * 6 Pilares + 18 Subatributos (escala 40-99) + 6 Subatributos de Goleiro.
+ * Definido em Docs/07-atributos-arquetipos-e-playstyles.md
+ */
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksAthleteStats
+{
+	GENERATED_BODY()
+
+	// 1. Ritmo (PAC)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pace", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 Acceleration = 70;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pace", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 SprintSpeed = 70;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pace", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 RunningAgility = 70;
+
+	// 2. Drible (DRI)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dribbling", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 BallControl = 70;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dribbling", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 CloseDribbling = 70;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dribbling", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 Balance = 70;
+
+	// 3. Passe (PAS)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Passing", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 ShortPassing = 70;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Passing", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 LongPassing = 70;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Passing", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 VisionCurve = 70;
+
+	// 4. Finalização (SHO)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shooting", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 Finishing = 70;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shooting", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 ShotPower = 70;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shooting", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 ComposureLongShots = 70;
+
+	// 5. Defesa (DEF)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Defending", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 StandingTackle = 70;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Defending", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 SlidingTackle = 70;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Defending", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 Interceptions = 70;
+
+	// 6. Físico (PHY)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Physical", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 Stamina = 70;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Physical", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 Strength = 70;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Physical", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 JumpingAerial = 70;
+
+	// Bloco de Goleiro (GK)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Goalkeeper", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 GKReflexes = 50;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Goalkeeper", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 GKPositioning = 50;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Goalkeeper", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 GKDivingReach = 50;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Goalkeeper", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 GKHandling = 50;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Goalkeeper", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 GKRushSpeed = 50;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Goalkeeper", meta = (ClampMin = "40", ClampMax = "99"))
+	int32 GKKicking = 50;
+
+	// Características físicas e PlayStyles
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Profile", meta = (ClampMin = "155.0", ClampMax = "210.0"))
+	float HeightCm = 180.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Profile", meta = (ClampMin = "55.0", ClampMax = "110.0"))
+	float WeightKg = 75.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Profile", meta = (ClampMin = "1", ClampMax = "5"))
+	int32 WeakFootStars = 3;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Profile")
+	EKicksPlayStyle PrimaryPlayStyle = EKicksPlayStyle::None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Profile")
+	EKicksPlayStyle SecondaryPlayStyle = EKicksPlayStyle::None;
+
+	static float NormalizeStat(int32 StatValue)
+	{
+		return FMath::Clamp(static_cast<float>(StatValue - 40) / 59.0f, 0.0f, 1.0f);
+	}
+};
+
+/**
+ * Dimensões oficiais do campo em centímetros (1 UU = 1 cm).
+ */
+namespace KicksPitchConstants
+{
+	constexpr float PitchLengthCm = 10500.0f; // 105 m
+	constexpr float PitchWidthCm  = 6800.0f;  // 68 m
+	constexpr float HalfLengthCm  = PitchLengthCm * 0.5f;
+	constexpr float HalfWidthCm   = PitchWidthCm * 0.5f;
+	constexpr float GoalWidthCm   = 732.0f;   // 7.32 m
+	constexpr float GoalHeightCm  = 244.0f;   // 2.44 m
+	constexpr float BallRadiusCm  = 11.0f;    // FIFA Size 5 (~22 cm diameter)
+}
