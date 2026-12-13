@@ -7,10 +7,13 @@
 
 class AKicksAthleteCharacter;
 class AKicksBall;
+class AKicksRefereeManager;
 class AKicksTeamManager;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnKicksScoreChanged, int32, HomeScore, int32, AwayScore);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnKicksGoalScored, EKicksTeamSide, ScoringTeam, AKicksAthleteCharacter*, Scorer);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnKicksMatchClockUpdated, float, ElapsedSeconds, EKicksMatchHalf, CurrentHalf, float, AddedStoppageSeconds);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnKicksMatchPhaseChanged, EKicksMatchPhase, NewPhase);
 
 UCLASS()
 class KICKS_API AKicksGameState : public AGameStateBase
@@ -40,6 +43,36 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Match")
 	void SetTeamManager(EKicksTeamSide TeamSide, AKicksTeamManager* Manager);
 
+	UFUNCTION(BlueprintPure, Category = "Kicks|Match")
+	AKicksRefereeManager* GetRefereeManager() const { return RefereeManager; }
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Match")
+	void SetRefereeManager(AKicksRefereeManager* NewRefereeManager);
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Match")
+	void AdvanceMatchClock(float DeltaTime);
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Match")
+	void SetMatchClockState(float NewTimeSeconds, EKicksMatchHalf NewHalf);
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Match")
+	EKicksMatchHalf GetCurrentHalf() const { return CurrentHalf; }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Match")
+	float GetHalfDurationSeconds() const { return HalfDurationSeconds; }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Match")
+	float GetAddedStoppageSeconds() const { return AddedStoppageSeconds; }
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Match")
+	void AddStoppageSeconds(float Seconds);
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Match")
+	void ResetStoppageSeconds();
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Match")
+	FString GetFormattedMatchClock() const;
+
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Match")
 	void AddScore(EKicksTeamSide ScoringTeam, AKicksAthleteCharacter* Scorer);
 
@@ -58,6 +91,12 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Kicks|Match")
 	FOnKicksGoalScored OnGoalScored;
 
+	UPROPERTY(BlueprintAssignable, Category = "Kicks|Match")
+	FOnKicksMatchClockUpdated OnMatchClockUpdated;
+
+	UPROPERTY(BlueprintAssignable, Category = "Kicks|Match")
+	FOnKicksMatchPhaseChanged OnMatchPhaseChanged;
+
 protected:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Match")
 	TObjectPtr<AKicksBall> MatchBall;
@@ -67,7 +106,11 @@ protected:
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Match")
 	TObjectPtr<AKicksTeamManager> AwayTeamManager;
+
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Match")
+	TObjectPtr<AKicksRefereeManager> RefereeManager;
+
+	UPROPERTY(ReplicatedUsing = OnRep_MatchPhase, BlueprintReadOnly, Category = "Kicks|Match")
 	EKicksMatchPhase MatchPhase = EKicksMatchPhase::PreMatch;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Score, BlueprintReadOnly, Category = "Kicks|Match")
@@ -79,6 +122,18 @@ protected:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Match")
 	float MatchTimeSeconds = 0.0f;
 
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Match")
+	EKicksMatchHalf CurrentHalf = EKicksMatchHalf::FirstHalf;
+
+	UPROPERTY(EditDefaultsOnly, Replicated, BlueprintReadOnly, Category = "Kicks|Match")
+	float HalfDurationSeconds = KicksPitchConstants::DefaultHalfDurationSeconds;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Match")
+	float AddedStoppageSeconds = 0.0f;
+
 	UFUNCTION()
 	void OnRep_Score();
+
+	UFUNCTION()
+	void OnRep_MatchPhase();
 };

@@ -6,6 +6,7 @@
 #include "Core/KicksGameState.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
+#include "Match/KicksRefereeManager.h"
 
 UKicksPassingComponent::UKicksPassingComponent()
 {
@@ -189,6 +190,17 @@ void UKicksPassingComponent::ExecutePass(const FKicksPassRequest& Request)
 
 	const FVector LaunchVelocity = (FinalDir * HorizontalSpeed) + FVector(0.0f, 0.0f, LoftSpeedZ);
 	MatchBall->ApplyKickImpulse(LaunchVelocity, SpinRad, Athlete, 0.22f, true);
+
+	if (const UWorld* World = GetWorld())
+	{
+		if (const AKicksGameState* KicksGS = World->GetGameState<AKicksGameState>())
+		{
+			if (AKicksRefereeManager* Referee = KicksGS->GetRefereeManager())
+			{
+				Referee->SnapshotOffsideStateOnPass(Athlete);
+			}
+		}
+	}
 }
 
 AKicksBall* UKicksPassingComponent::ResolveMatchBall() const

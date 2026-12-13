@@ -136,6 +136,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
 	bool IsInOffensiveActionRange() const;
 
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Discipline")
+	void AddCard(EKicksCardType CardType);
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete|Discipline")
+	int32 GetYellowCardCount() const { return YellowCardCount; }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete|Discipline")
+	bool IsSentOff() const { return bIsSentOff; }
+
 protected:
 	UPROPERTY(EditAnywhere, Replicated, BlueprintReadOnly, Category = "Kicks|Athlete")
 	EKicksTeamSide TeamSide = EKicksTeamSide::Home;
@@ -145,6 +154,12 @@ protected:
 
 	UPROPERTY(EditAnywhere, Replicated, BlueprintReadOnly, Category = "Kicks|Athlete")
 	int32 FormationSlotIndex = -1;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Athlete|Discipline")
+	int32 YellowCardCount = 0;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Athlete|Discipline")
+	bool bIsSentOff = false;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Kicks|Components")
 	TObjectPtr<UKicksAttributeComponent> AttributeComponent;

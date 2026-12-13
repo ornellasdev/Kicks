@@ -288,7 +288,7 @@ AKicksAthleteCharacter* AKicksTeamManager::FindClosestOutfieldAthleteToPoint(con
 
 	for (AKicksAthleteCharacter* Candidate : Roster)
 	{
-		if (!Candidate || Candidate == ExcludeAthlete || Candidate->IsGoalkeeper())
+		if (!Candidate || Candidate == ExcludeAthlete || Candidate->IsGoalkeeper() || Candidate->IsSentOff())
 		{
 			continue;
 		}
@@ -319,7 +319,7 @@ AKicksAthleteCharacter* AKicksTeamManager::FindDirectionalSwitchCandidate(const 
 
 	for (AKicksAthleteCharacter* Candidate : Roster)
 	{
-		if (!Candidate || Candidate == CurrentAthlete || Candidate->IsGoalkeeper())
+		if (!Candidate || Candidate == CurrentAthlete || Candidate->IsGoalkeeper() || Candidate->IsSentOff())
 		{
 			continue;
 		}
@@ -367,7 +367,7 @@ AKicksAthleteCharacter* AKicksTeamManager::FindTeammateInLookCone(const AKicksAt
 
 	for (AKicksAthleteCharacter* Candidate : Roster)
 	{
-		if (!Candidate || Candidate == Carrier || Candidate->IsGoalkeeper())
+		if (!Candidate || Candidate == Carrier || Candidate->IsGoalkeeper() || Candidate->IsSentOff())
 		{
 			continue;
 		}

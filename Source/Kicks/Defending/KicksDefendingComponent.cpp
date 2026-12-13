@@ -5,6 +5,8 @@
 #include "Characters/KicksAttributeComponent.h"
 #include "Core/KicksGameState.h"
 #include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
+#include "Match/KicksRefereeManager.h"
 #include "Movement/KicksMovementComponent.h"
 #include "Movement/KicksStaminaComponent.h"
 #include "Net/UnrealNetwork.h"
@@ -58,6 +60,10 @@ void UKicksDefendingComponent::PerformStandingTackle()
 
 	const float EffectiveReach = StandTackleReachCm * FMath::Lerp(0.90f, 1.12f, TackleNorm);
 	const bool bWonBall = TryDispossessBall(Athlete, TackleDir, EffectiveReach, 680.0f);
+	if (!bWonBall)
+	{
+		TryDetectFoulOnMissedTackle(Athlete, TackleDir, EKicksTackleType::Standing);
+	}
 
 	float RecoveryTime = StandTackleRecoverySec;
 	if (bWonBall)
@@ -92,6 +98,7 @@ void UKicksDefendingComponent::PerformSlidingTackle()
 	SlideDirection = ResolveManualTackleDirection(Athlete);
 	Athlete->SetActorRotation(SlideDirection.Rotation());
 	bSlideWonBall = false;
+	bSlideCommittedFoul = false;
 
 	DefendState = EKicksDefendState::SlidingTackle;
 	StateTimerRemaining = SlideDurationSec;
@@ -140,6 +147,10 @@ void UKicksDefendingComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 			{
 				bSlideWonBall = true;
 				OnTackleExecuted.Broadcast(EKicksTackleType::Sliding, true);
+			}
+			else if (!bSlideCommittedFoul)
+			{
+				TryDetectFoulOnMissedTackle(Athlete, SlideDirection, EKicksTackleType::Sliding);
 			}
 		}
 
@@ -239,6 +250,51 @@ bool UKicksDefendingComponent::TryDispossessBall(
 	const FVector CleanKnockDir = ToBallDir.IsNearlyZero() ? TackleDir : FMath::Lerp(TackleDir, ToBallDir, 0.5f).GetSafeNormal2D();
 	MatchBall->ApplyKickImpulse(CleanKnockDir * KickImpulseSpeed, FVector::ZeroVector, Defender, 0.16f, true);
 	return true;
+}
+
+void UKicksDefendingComponent::TryDetectFoulOnMissedTackle(
+	AKicksAthleteCharacter* Defender,
+	const FVector& TackleDir,
+	EKicksTackleType TackleType)
+{
+	const UWorld* World = GetWorld();
+	const AKicksGameState* KicksGS = World ? World->GetGameState<AKicksGameState>() : nullptr;
+	AKicksRefereeManager* Referee = KicksGS ? KicksGS->GetRefereeManager() : nullptr;
+	if (!World || !Defender || !Referee || Defender->GetTeamSide() == EKicksTeamSide::None)
+	{
+		return;
+	}
+
+	TArray<AActor*> FoundAthletes;
+	UGameplayStatics::GetAllActorsOfClass(World, AKicksAthleteCharacter::StaticClass(), FoundAthletes);
+
+	const FVector DefenderLoc = Defender->GetActorLocation();
+	for (AActor* Actor : FoundAthletes)
+	{
+		AKicksAthleteCharacter* Victim = Cast<AKicksAthleteCharacter>(Actor);
+		if (!Victim || Victim == Defender || Victim->IsSentOff() || Victim->GetTeamSide() == Defender->GetTeamSide())
+		{
+			continue;
+		}
+
+		const FVector ToVictimXY(Victim->GetActorLocation().X - DefenderLoc.X, Victim->GetActorLocation().Y - DefenderLoc.Y, 0.0f);
+		const float Dist = ToVictimXY.Size();
+		if (Dist > FoulContactRadiusCm)
+		{
+			continue;
+		}
+
+		const float Alignment = Dist > 10.0f ? FVector::DotProduct(TackleDir, ToVictimXY / Dist) : 1.0f;
+		if (Alignment >= 0.20f)
+		{
+			if (TackleType == EKicksTackleType::Sliding)
+			{
+				bSlideCommittedFoul = true;
+			}
+			Referee->RegisterFoul(Defender, Victim, TackleType, Victim->GetActorLocation());
+			return;
+		}
+	}
 }
 
 void UKicksDefendingComponent::UpdateJockeyFacing(AKicksAthleteCharacter* Athlete, float DeltaTime) const

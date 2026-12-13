@@ -91,13 +91,18 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Config")
 	float JockeyRotationSpeed = 12.0f;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Config")
+	float FoulContactRadiusCm = 92.0f;
+
 private:
 	float StateTimerRemaining = 0.0f;
 	FVector SlideDirection = FVector::ForwardVector;
 	bool bSlideWonBall = false;
+	bool bSlideCommittedFoul = false;
 
 	AKicksBall* ResolveMatchBall() const;
 	FVector ResolveManualTackleDirection(const AKicksAthleteCharacter* Athlete) const;
 	bool TryDispossessBall(AKicksAthleteCharacter* Defender, const FVector& TackleDir, float MaxReachCm, float KickImpulseSpeed);
+	void TryDetectFoulOnMissedTackle(AKicksAthleteCharacter* Defender, const FVector& TackleDir, EKicksTackleType TackleType);
 	void UpdateJockeyFacing(AKicksAthleteCharacter* Athlete, float DeltaTime) const;
 };

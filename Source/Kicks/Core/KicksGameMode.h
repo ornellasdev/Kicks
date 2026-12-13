@@ -8,6 +8,7 @@
 class AKicksAthleteCharacter;
 class AKicksBall;
 class AKicksGoalVolume;
+class AKicksRefereeManager;
 class AKicksTeamManager;
 
 UCLASS()
@@ -18,8 +19,13 @@ class KICKS_API AKicksGameMode : public AGameModeBase
 public:
 	AKicksGameMode();
 
+	virtual void Tick(float DeltaTime) override;
+
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Match")
 	void RegisterGoalScored(EKicksTeamSide ScoringTeam, AKicksAthleteCharacter* Scorer);
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Match")
+	void PositionTeamsForKickoff();
 
 protected:
 	virtual void BeginPlay() override;
@@ -34,15 +40,35 @@ protected:
 	TSubclassOf<AKicksTeamManager> TeamManagerClass;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Match")
+	TSubclassOf<AKicksRefereeManager> RefereeManagerClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Match")
+	TSubclassOf<AKicksAthleteCharacter> AthleteClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Match")
 	bool bAutoSpawnGoalVolumes = true;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Match")
+	bool bAutoSpawnFull11v11Teams = true;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Match", meta = (ClampMin = "1", ClampMax = "11"))
+	int32 PlayersPerTeam = 11;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Match")
 	float GoalResetDelaySeconds = 2.5f;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Match")
+	float HalfTimePauseSeconds = 4.0f;
+
 private:
 	FTimerHandle GoalResetTimerHandle;
+	FTimerHandle HalfTimeTimerHandle;
 
 	void SpawnGoalVolumesIfNeeded();
+	void SetupRefereeManager(AKicksGameState* KicksGS);
 	void SetupTeamManagersAndRoster(AKicksGameState* KicksGS);
+	void FillTeamRosterToLimit(AKicksTeamManager* Manager, EKicksTeamSide Side);
+	void ResetBallToCenter(AKicksGameState* KicksGS);
 	void ResetBallAfterGoal();
+	void StartSecondHalf();
 };

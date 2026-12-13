@@ -200,6 +200,36 @@ enum class EKicksAIRunCommand : uint8
 };
 
 UENUM(BlueprintType)
+enum class EKicksSetPieceType : uint8
+{
+	None            UMETA(DisplayName = "None"),
+	Kickoff         UMETA(DisplayName = "Kickoff"),
+	ThrowIn         UMETA(DisplayName = "Throw-In"),
+	CornerKick      UMETA(DisplayName = "Corner Kick"),
+	GoalKick        UMETA(DisplayName = "Goal Kick"),
+	FreeKick        UMETA(DisplayName = "Free Kick"),
+	OffsideFreeKick UMETA(DisplayName = "Offside Free Kick"),
+	Penalty         UMETA(DisplayName = "Penalty Kick")
+};
+
+UENUM(BlueprintType)
+enum class EKicksCardType : uint8
+{
+	None   UMETA(DisplayName = "None"),
+	Yellow UMETA(DisplayName = "Yellow Card"),
+	Red    UMETA(DisplayName = "Red Card")
+};
+
+UENUM(BlueprintType)
+enum class EKicksMatchHalf : uint8
+{
+	FirstHalf       UMETA(DisplayName = "1st Half"),
+	SecondHalf      UMETA(DisplayName = "2nd Half"),
+	ExtraTimeFirst  UMETA(DisplayName = "Extra Time 1st"),
+	ExtraTimeSecond UMETA(DisplayName = "Extra Time 2nd")
+};
+
+UENUM(BlueprintType)
 enum class EKicksPlayStyle : uint8
 {
 	None             UMETA(DisplayName = "None"),
@@ -387,6 +417,63 @@ struct KICKS_API FKicksTacticalPlanConfig
 	EKicksAttackingStyle AttackingStyle = EKicksAttackingStyle::Balanced;
 };
 
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksRefereeCall
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Referee")
+	EKicksSetPieceType SetPieceType = EKicksSetPieceType::None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Referee")
+	EKicksTeamSide AwardedTeam = EKicksTeamSide::None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Referee")
+	FVector SpotLocation = FVector::ZeroVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Referee")
+	EKicksCardType CardIssued = EKicksCardType::None;
+};
+
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksHUDVisibilitySettings
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|UI")
+	bool bShowScoreboard = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|UI")
+	bool bShowRadar = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|UI")
+	bool bShowStaminaBar = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|UI")
+	bool bShowTimingBar = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|UI")
+	bool bShowPlayerNames = true;
+};
+
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksRadarBlip
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|UI|Radar")
+	FVector2D NormalizedPitchPos = FVector2D(0.5f, 0.5f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|UI|Radar")
+	EKicksTeamSide TeamSide = EKicksTeamSide::None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|UI|Radar")
+	bool bIsBall = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|UI|Radar")
+	bool bIsActiveHuman = false;
+};
+
 /**
  * Dimensões oficiais do campo em centímetros (1 UU = 1 cm).
  */
@@ -399,4 +486,9 @@ namespace KicksPitchConstants
 	constexpr float GoalWidthCm   = 732.0f;   // 7.32 m
 	constexpr float GoalHeightCm  = 244.0f;   // 2.44 m
 	constexpr float BallRadiusCm  = 11.0f;    // FIFA Size 5 (~22 cm diameter)
+	constexpr float PenaltyAreaLengthCm = 1650.0f;    // 16.5 m
+	constexpr float PenaltyAreaHalfWidthCm = 2016.0f; // 40.32 m / 2
+	constexpr float PenaltySpotFromGoalCm = 1100.0f;  // 11 m
+	constexpr float CenterCircleRadiusCm = 915.0f;    // 9.15 m
+	constexpr float DefaultHalfDurationSeconds = 300.0f; // 5 min por tempo
 }

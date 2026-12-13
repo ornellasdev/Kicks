@@ -50,4 +50,5 @@
 - [x] **v0.4 (Base C++)** — Dribles (`UKicksDribblingComponent`: 12 *skill moves* no `RS` com anti-spam) e defesa 100% manual (`UKicksDefendingComponent`: contenção, desarme e carrinho)
 - [x] **v0.5 (Base C++)** — Goleiros (`UKicksGoalkeeperComponent`: IA forte + `R3+RS` + saída `△/Y`) e sistema oficial de gols (`AKicksGoalVolume` + placar/reset)
 - [x] **v0.6 (Base C++)** — Táticas e IA (`AKicksTeamManager`, 8 formações, planos no `D-Pad`, troca `L1/RS`, chamadas `L1/R1` e `UKicksTacticalAIComponent`)
-- [ ] **v0.7** — Partida completa 11v11 offline (cronômetro `2×5 min`, arbitragem/faltas/impedimento, bolas paradas e HUD)
+- [x] **v0.7 (Base C++)** — Partida completa 11v11 offline (cronômetro `2×5 min` + acréscimos, auto-spawn 11v11, arbitragem `AKicksRefereeManager` e HUD/Radar base)
+- [ ] **v0.8** — Multiplayer online 1v1 em servidores dedicados (`Server_Request*` RPCs, predição/compensação de latência e replicação)

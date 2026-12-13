@@ -49,6 +49,8 @@ void AKicksAthleteCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 	DOREPLIFETIME(AKicksAthleteCharacter, TeamSide);
 	DOREPLIFETIME(AKicksAthleteCharacter, bIsHumanControlled);
 	DOREPLIFETIME(AKicksAthleteCharacter, FormationSlotIndex);
+	DOREPLIFETIME(AKicksAthleteCharacter, YellowCardCount);
+	DOREPLIFETIME(AKicksAthleteCharacter, bIsSentOff);
 }
 
 void AKicksAthleteCharacter::SetTeamSide(EKicksTeamSide NewTeamSide)
@@ -81,6 +83,43 @@ void AKicksAthleteCharacter::SetFormationSlotIndex(int32 NewSlotIndex)
 	if (HasAuthority())
 	{
 		FormationSlotIndex = NewSlotIndex;
+	}
+}
+
+void AKicksAthleteCharacter::AddCard(EKicksCardType CardType)
+{
+	if (!HasAuthority() || bIsSentOff || CardType == EKicksCardType::None)
+	{
+		return;
+	}
+
+	if (CardType == EKicksCardType::Yellow)
+	{
+		++YellowCardCount;
+		if (YellowCardCount >= 2)
+		{
+			bIsSentOff = true;
+		}
+	}
+	else if (CardType == EKicksCardType::Red)
+	{
+		bIsSentOff = true;
+	}
+
+	if (bIsSentOff)
+	{
+		SetHumanControlled(false);
+		if (BallControlComponent)
+		{
+			BallControlComponent->ReleaseBallControl();
+		}
+		if (GoalkeeperComponent)
+		{
+			GoalkeeperComponent->SetIsGoalkeeperActive(false);
+		}
+		GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		SetActorHiddenInGame(true);
+		SetActorTickEnabled(false);
 	}
 }
 
