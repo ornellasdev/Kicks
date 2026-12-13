@@ -23,6 +23,7 @@
 - **Brand Guide v2.0 (Identidade Visual & Mockups HTML):** [`Docs/Brand/kicks-brand-guide.html`](./Docs/Brand/kicks-brand-guide.html)
 - **Technical Design Document (TDD UE5 C++):** [`Docs/TDD/README.md`](./Docs/TDD/README.md)
 - **Guia de Compilação (UE 5.9.0 Preview) & Vertical Slice:** [`Docs/TDD/06-guia-compilacao-ue59-e-vertical-slice.md`](./Docs/TDD/06-guia-compilacao-ue59-e-vertical-slice.md)
+- **Prioridades do Protótipo Jogável (Arena 1v1):** [`Docs/14-prioridades-prototipo-jogavel.md`](./Docs/14-prioridades-prototipo-jogavel.md)
 - **Plano de Implementação da v0.1:** [`Docs/TDD/04-plano-implementacao-v01.md`](./Docs/TDD/04-plano-implementacao-v01.md)
 
 ---
@@ -60,4 +61,5 @@
 - [x] **v1.2 (Base C++ — Kicks Training)** — Modo livre `1v1` contra goleiro e 4 desafios (`TimingFinishing`, `SetPieceFreeKick`, `SetPiecePenalty`, `DribbleCircuit`) com `AKicksTrainingGameMode`, `UKicksTrainingChallengeComponent` (alvos nos ângulos, streak e recorde pessoal), `UKicksTrainingHUDWidget` e `ResetFullStamina()`
 - [x] **v1.3 (Base C++ — Brand Guide v2.0, Pausa/Substituições, UI Base e Testes)** — `Docs/Brand/kicks-brand-guide.html`, `UKicksBrandTheme`, sistema de 3 pausas e 5 substituições com banco procedural (`AKicksTeamManager`/`AKicksGameMode`/`AKicksGameState`), widgets `UKicksPlayerCardWidget`, `UKicksMainMenuWidget`, `UKicksArenaHubWidget`, `UKicksPauseMenuWidget` e suíte de Automation Tests UE5 (`KicksCoreAutomationTests.cpp`)
 - [x] **v1.4 (Backend Completo + Testes Executáveis + GitHub Actions CI)** — Projeto TypeScript/Azure Functions v4 com os 8 endpoints esperados pelo UE5 (`RecruitUniqueAthlete`, `RespecAthleteBuild`, `CreateMarketListing`, `PurchaseMarketListing`, `GetKicksArenaStatus`, `GetProArenaTop500Leaderboard`, `ReportArenaMatchResult`, `ReportMatchResult`), biblioteca compartilhada `kicksDomain.ts`, testes executáveis (`node --test`) e pipeline CI em `.github/workflows/kicks-ci.yml`
+- [ ] **Protótipo Jogável (Arena 1v1)** — prioridades P0/P1/P2 em [`Docs/14-prioridades-prototipo-jogavel.md`](./Docs/14-prioridades-prototipo-jogavel.md): HUD e feedback de Timing, debug, playtest, animação/áudio e, depois, IA com bola para o 11v11 offline
 - [ ] **v2.0** — **Kicks Clubs** (`AKicksProPlayerController`, partidas 11v11 com até 22 jogadores humanos e controle individual de atleta)
