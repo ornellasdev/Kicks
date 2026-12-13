@@ -69,6 +69,24 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes")
 	float GetNormalizedInterceptions() const { return FKicksAthleteStats::NormalizeStat(Stats.Interceptions); }
 
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes|Goalkeeper")
+	float GetNormalizedGKReflexes() const { return FKicksAthleteStats::NormalizeStat(Stats.GKReflexes); }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes|Goalkeeper")
+	float GetNormalizedGKPositioning() const { return FKicksAthleteStats::NormalizeStat(Stats.GKPositioning); }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes|Goalkeeper")
+	float GetNormalizedGKDivingReach() const { return FKicksAthleteStats::NormalizeStat(Stats.GKDivingReach); }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes|Goalkeeper")
+	float GetNormalizedGKHandling() const { return FKicksAthleteStats::NormalizeStat(Stats.GKHandling); }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes|Goalkeeper")
+	float GetNormalizedGKRushSpeed() const { return FKicksAthleteStats::NormalizeStat(Stats.GKRushSpeed); }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes|Goalkeeper")
+	float GetNormalizedGKKicking() const { return FKicksAthleteStats::NormalizeStat(Stats.GKKicking); }
+
 	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes")
 	int32 GetDribblingOverall() const
 	{

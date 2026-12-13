@@ -7,6 +7,7 @@
 #include "Defending/KicksDefendingComponent.h"
 #include "Dribbling/KicksDribblingComponent.h"
 #include "Engine/World.h"
+#include "Goalkeeper/KicksGoalkeeperComponent.h"
 #include "Movement/KicksMovementComponent.h"
 #include "Movement/KicksStaminaComponent.h"
 #include "Net/UnrealNetwork.h"
@@ -33,6 +34,7 @@ AKicksAthleteCharacter::AKicksAthleteCharacter(const FObjectInitializer& ObjectI
 	ShootingComponent = CreateDefaultSubobject<UKicksShootingComponent>(TEXT("ShootingComponent"));
 	DribblingComponent = CreateDefaultSubobject<UKicksDribblingComponent>(TEXT("DribblingComponent"));
 	DefendingComponent = CreateDefaultSubobject<UKicksDefendingComponent>(TEXT("DefendingComponent"));
+	GoalkeeperComponent = CreateDefaultSubobject<UKicksGoalkeeperComponent>(TEXT("GoalkeeperComponent"));
 }
 
 void AKicksAthleteCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -206,6 +208,11 @@ bool AKicksAthleteCharacter::HasBallControl() const
 bool AKicksAthleteCharacter::IsShielding() const
 {
 	return BallControlComponent ? BallControlComponent->IsShielding() : false;
+}
+
+bool AKicksAthleteCharacter::IsGoalkeeper() const
+{
+	return GoalkeeperComponent ? GoalkeeperComponent->IsGoalkeeperActive() : false;
 }
 
 bool AKicksAthleteCharacter::IsInOffensiveActionRange() const

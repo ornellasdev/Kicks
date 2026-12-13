@@ -7,6 +7,8 @@
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "Goalkeeper/KicksGoalkeeperComponent.h"
+#include "Kismet/GameplayStatics.h"
 #include "Shooting/KicksShootingComponent.h"
 
 AKicksTeamPlayerController::AKicksTeamPlayerController()
@@ -73,8 +75,8 @@ void AKicksTeamPlayerController::SetupInputComponent()
 		if (PassThroughAction)
 		{
 			EnhancedInput->BindAction(PassThroughAction, ETriggerEvent::Started, this, &AKicksTeamPlayerController::HandlePassThroughStarted);
-			EnhancedInput->BindAction(PassThroughAction, ETriggerEvent::Completed, this, &AKicksTeamPlayerController::HandlePassReleased);
-			EnhancedInput->BindAction(PassThroughAction, ETriggerEvent::Canceled, this, &AKicksTeamPlayerController::HandlePassReleased);
+			EnhancedInput->BindAction(PassThroughAction, ETriggerEvent::Completed, this, &AKicksTeamPlayerController::HandlePassThroughReleased);
+			EnhancedInput->BindAction(PassThroughAction, ETriggerEvent::Canceled, this, &AKicksTeamPlayerController::HandlePassThroughReleased);
 		}
 		if (CrossAction)
 		{
@@ -113,6 +115,8 @@ void AKicksTeamPlayerController::SetupInputComponent()
 		if (FlickUpAction)
 		{
 			EnhancedInput->BindAction(FlickUpAction, ETriggerEvent::Started, this, &AKicksTeamPlayerController::HandleFlickUpStarted);
+			EnhancedInput->BindAction(FlickUpAction, ETriggerEvent::Completed, this, &AKicksTeamPlayerController::HandleFlickUpCompleted);
+			EnhancedInput->BindAction(FlickUpAction, ETriggerEvent::Canceled, this, &AKicksTeamPlayerController::HandleFlickUpCompleted);
 		}
 	}
 }
@@ -257,9 +261,30 @@ void AKicksTeamPlayerController::HandlePassShortStarted(const FInputActionValue&
 
 void AKicksTeamPlayerController::HandlePassThroughStarted(const FInputActionValue& Value)
 {
-	if (ActiveAthlete)
+	if (!ActiveAthlete)
+	{
+		return;
+	}
+
+	if (ActiveAthlete->IsInOffensiveActionRange())
 	{
 		ActiveAthlete->BeginPassIntent(EKicksPassType::Through);
+	}
+	else if (UKicksGoalkeeperComponent* TeamGK = ResolveTeamGoalkeeper())
+	{
+		TeamGK->SetRushingOut(true);
+	}
+}
+
+void AKicksTeamPlayerController::HandlePassThroughReleased(const FInputActionValue& Value)
+{
+	if (ActiveAthlete)
+	{
+		ActiveAthlete->ReleasePassIntent();
+	}
+	if (UKicksGoalkeeperComponent* TeamGK = ResolveTeamGoalkeeper())
+	{
+		TeamGK->SetRushingOut(false);
 	}
 }
 
@@ -350,13 +375,26 @@ void AKicksTeamPlayerController::HandleCancelAction(const FInputActionValue& Val
 
 void AKicksTeamPlayerController::HandleSkillStickTriggered(const FInputActionValue& Value)
 {
-	if (!ActiveAthlete || !ActiveAthlete->HasBallControl())
+	if (!ActiveAthlete)
 	{
 		return;
 	}
 
 	const FVector2D StickAxis = Value.Get<FVector2D>();
-	ActiveAthlete->ApplySkillStickIntent(StickAxis, bChipModifierHeld, bSprintHeld);
+
+	if (bRightStickClickHeld && !ActiveAthlete->HasBallControl())
+	{
+		if (UKicksGoalkeeperComponent* TeamGK = ResolveTeamGoalkeeper())
+		{
+			TeamGK->SetManualMoveInput(StickAxis);
+		}
+		return;
+	}
+
+	if (ActiveAthlete->HasBallControl())
+	{
+		ActiveAthlete->ApplySkillStickIntent(StickAxis, bChipModifierHeld, bSprintHeld);
+	}
 }
 
 void AKicksTeamPlayerController::HandleSkillStickCompleted(const FInputActionValue& Value)
@@ -365,12 +403,49 @@ void AKicksTeamPlayerController::HandleSkillStickCompleted(const FInputActionVal
 	{
 		ActiveAthlete->ResetSkillStickIntent();
 	}
+	if (UKicksGoalkeeperComponent* TeamGK = ResolveTeamGoalkeeper())
+	{
+		TeamGK->SetManualMoveInput(FVector2D::ZeroVector);
+	}
 }
 
 void AKicksTeamPlayerController::HandleFlickUpStarted(const FInputActionValue& Value)
 {
-	if (ActiveAthlete)
+	bRightStickClickHeld = true;
+	if (ActiveAthlete && ActiveAthlete->HasBallControl())
 	{
 		ActiveAthlete->TriggerFlickUpIntent();
 	}
+}
+
+void AKicksTeamPlayerController::HandleFlickUpCompleted(const FInputActionValue& Value)
+{
+	bRightStickClickHeld = false;
+	if (UKicksGoalkeeperComponent* TeamGK = ResolveTeamGoalkeeper())
+	{
+		TeamGK->SetManualMoveInput(FVector2D::ZeroVector);
+	}
+}
+
+UKicksGoalkeeperComponent* AKicksTeamPlayerController::ResolveTeamGoalkeeper() const
+{
+	const UWorld* World = GetWorld();
+	if (!World || !ActiveAthlete || ActiveAthlete->GetTeamSide() == EKicksTeamSide::None)
+	{
+		return nullptr;
+	}
+
+	TArray<AActor*> FoundAthletes;
+	UGameplayStatics::GetAllActorsOfClass(World, AKicksAthleteCharacter::StaticClass(), FoundAthletes);
+
+	for (AActor* Actor : FoundAthletes)
+	{
+		const AKicksAthleteCharacter* Candidate = Cast<AKicksAthleteCharacter>(Actor);
+		if (Candidate && Candidate->GetTeamSide() == ActiveAthlete->GetTeamSide() && Candidate->IsGoalkeeper())
+		{
+			return Candidate->GetGoalkeeperComponent();
+		}
+	}
+
+	return nullptr;
 }

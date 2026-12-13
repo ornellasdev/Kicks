@@ -9,6 +9,7 @@ class UKicksAttributeComponent;
 class UKicksBallControlComponent;
 class UKicksDefendingComponent;
 class UKicksDribblingComponent;
+class UKicksGoalkeeperComponent;
 class UKicksMovementComponent;
 class UKicksPassingComponent;
 class UKicksShootingComponent;
@@ -96,6 +97,12 @@ public:
 	UKicksDefendingComponent* GetDefendingComponent() const { return DefendingComponent; }
 
 	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
+	UKicksGoalkeeperComponent* GetGoalkeeperComponent() const { return GoalkeeperComponent; }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
+	bool IsGoalkeeper() const;
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
 	EKicksTeamSide GetTeamSide() const { return TeamSide; }
 
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete")
@@ -137,6 +144,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Kicks|Components")
 	TObjectPtr<UKicksDefendingComponent> DefendingComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Kicks|Components")
+	TObjectPtr<UKicksGoalkeeperComponent> GoalkeeperComponent;
 
 private:
 	FVector LastMoveIntentWorld = FVector::ZeroVector;

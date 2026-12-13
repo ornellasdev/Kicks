@@ -107,6 +107,26 @@ enum class EKicksDefendState : uint8
 };
 
 UENUM(BlueprintType)
+enum class EKicksGoalkeeperState : uint8
+{
+	Idle        UMETA(DisplayName = "Idle"),
+	Positioning UMETA(DisplayName = "AI Positioning"),
+	RushingOut  UMETA(DisplayName = "Rushing Out (Triangle/Y)"),
+	ManualMove  UMETA(DisplayName = "Manual Move (R3+RS)"),
+	Diving      UMETA(DisplayName = "Diving"),
+	HoldingBall UMETA(DisplayName = "Holding Ball"),
+	Recovering  UMETA(DisplayName = "Recovering")
+};
+
+UENUM(BlueprintType)
+enum class EKicksSaveResult : uint8
+{
+	None   UMETA(DisplayName = "None"),
+	Caught UMETA(DisplayName = "Caught"),
+	Parried UMETA(DisplayName = "Parried")
+};
+
+UENUM(BlueprintType)
 enum class EKicksPlayStyle : uint8
 {
 	None             UMETA(DisplayName = "None"),

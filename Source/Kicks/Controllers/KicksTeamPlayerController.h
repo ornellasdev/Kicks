@@ -9,6 +9,7 @@ class AKicksAthleteCharacter;
 class AKicksCameraRig;
 class UInputAction;
 class UInputMappingContext;
+class UKicksGoalkeeperComponent;
 
 /**
  * Controller principal da Fase 1 (11v11 — 1v1 humano).
@@ -90,6 +91,7 @@ private:
 	void HandleShieldCompleted(const FInputActionValue& Value);
 	void HandlePassShortStarted(const FInputActionValue& Value);
 	void HandlePassThroughStarted(const FInputActionValue& Value);
+	void HandlePassThroughReleased(const FInputActionValue& Value);
 	void HandleCrossStarted(const FInputActionValue& Value);
 	void HandlePassReleased(const FInputActionValue& Value);
 	void HandleShootStarted(const FInputActionValue& Value);
@@ -102,10 +104,13 @@ private:
 	void HandleSkillStickTriggered(const FInputActionValue& Value);
 	void HandleSkillStickCompleted(const FInputActionValue& Value);
 	void HandleFlickUpStarted(const FInputActionValue& Value);
+	void HandleFlickUpCompleted(const FInputActionValue& Value);
 	void InitializeCameraRig();
 	void RefreshCameraTargets();
+	UKicksGoalkeeperComponent* ResolveTeamGoalkeeper() const;
 
 	bool bSprintHeld = false;
 	bool bFinesseModifierHeld = false;
 	bool bChipModifierHeld = false;
+	bool bRightStickClickHeld = false;
 };
