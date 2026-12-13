@@ -17,6 +17,43 @@ void AKicksCameraRig::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
+	FVector DesiredLocation;
+	FVector LookAtTarget;
+	float DesiredFOV;
+	float InterpSpeed;
+	ComputeCameraPose(DesiredLocation, LookAtTarget, DesiredFOV, InterpSpeed);
+
+	const FVector NewLocation = FMath::VInterpTo(GetActorLocation(), DesiredLocation, DeltaTime, InterpSpeed);
+	SetActorLocation(NewLocation);
+
+	const FRotator DesiredRotation = (LookAtTarget - NewLocation).Rotation();
+	SetActorRotation(FMath::RInterpTo(GetActorRotation(), DesiredRotation, DeltaTime, InterpSpeed));
+
+	if (CameraComponent)
+	{
+		CameraComponent->SetFieldOfView(FMath::FInterpTo(CameraComponent->FieldOfView, DesiredFOV, DeltaTime, InterpSpeed));
+	}
+}
+
+void AKicksCameraRig::SnapToTargets()
+{
+	FVector DesiredLocation;
+	FVector LookAtTarget;
+	float DesiredFOV;
+	float InterpSpeed;
+	ComputeCameraPose(DesiredLocation, LookAtTarget, DesiredFOV, InterpSpeed);
+
+	SetActorLocation(DesiredLocation);
+	SetActorRotation((LookAtTarget - DesiredLocation).Rotation());
+
+	if (CameraComponent)
+	{
+		CameraComponent->SetFieldOfView(DesiredFOV);
+	}
+}
+
+void AKicksCameraRig::ComputeCameraPose(FVector& OutLocation, FVector& OutLookAt, float& OutFOV, float& OutInterpSpeed) const
+{
 	const FVector FocusPoint = ComputeFocusPoint();
 
 	// Limita o foco dentro dos limites do campo oficial para manter leitura limpa
@@ -29,27 +66,27 @@ void AKicksCameraRig::Tick(float DeltaTime)
 		0.0f
 	);
 
-	FVector DesiredLocation = GetActorLocation();
-	FVector LookAtTarget = ClampedFocus;
-	float DesiredFOV = DefaultWideFOV;
-	float InterpSpeed = FollowInterpSpeed;
+	OutLocation = GetActorLocation();
+	OutLookAt = ClampedFocus;
+	OutFOV = DefaultWideFOV;
+	OutInterpSpeed = FollowInterpSpeed;
 
 	switch (CameraMode)
 	{
 	case EKicksCameraMode::Broadcast:
 	{
 		// Câmera de transmissão esports/TV em cabine elevada com leve pan e zoom dinâmico nas áreas
-		DesiredLocation = FVector(
+		OutLocation = FVector(
 			ClampedFocus.X * BroadcastPanFactorX,
 			-BroadcastSidelineOffsetCm,
 			BroadcastHeightCm
 		);
-		LookAtTarget = FVector(ClampedFocus.X, ClampedFocus.Y, 60.0f);
+		OutLookAt = FVector(ClampedFocus.X, ClampedFocus.Y, 60.0f);
 
 		const float BoxThresholdX = FMath::Max(1.0f, KicksPitchConstants::HalfLengthCm - KicksPitchConstants::PenaltyAreaLengthCm);
 		const float PenaltyAlpha = FMath::Clamp(FMath::Abs(FocusPoint.X) / BoxThresholdX, 0.0f, 1.0f);
-		DesiredFOV = FMath::Lerp(BroadcastMidfieldFOV, BroadcastPenaltyBoxFOV, PenaltyAlpha);
-		InterpSpeed = FMath::Max(2.5f, FollowInterpSpeed * 0.75f);
+		OutFOV = FMath::Lerp(BroadcastMidfieldFOV, BroadcastPenaltyBoxFOV, PenaltyAlpha);
+		OutInterpSpeed = FMath::Max(2.5f, FollowInterpSpeed * 0.75f);
 		break;
 	}
 
@@ -81,10 +118,10 @@ void AKicksCameraRig::Tick(float DeltaTime)
 			}
 		}
 
-		DesiredLocation = AthleteLoc - (ViewAxis * ProFollowDistanceCm) + FVector(0.0f, 0.0f, ProHeightOffsetCm);
-		LookAtTarget = AthleteLoc + (ViewAxis * 400.0f) + FVector(0.0f, 0.0f, 90.0f);
-		DesiredFOV = ProFOV;
-		InterpSpeed = FMath::Max(FollowInterpSpeed, 8.5f);
+		OutLocation = AthleteLoc - (ViewAxis * ProFollowDistanceCm) + FVector(0.0f, 0.0f, ProHeightOffsetCm);
+		OutLookAt = AthleteLoc + (ViewAxis * 400.0f) + FVector(0.0f, 0.0f, 90.0f);
+		OutFOV = ProFOV;
+		OutInterpSpeed = FMath::Max(FollowInterpSpeed, 8.5f);
 		break;
 	}
 
@@ -92,26 +129,15 @@ void AKicksCameraRig::Tick(float DeltaTime)
 	default:
 	{
 		// Câmera competitiva posicionada na lateral (-Y) olhando para o campo (+Y)
-		DesiredLocation = FVector(
+		OutLocation = FVector(
 			ClampedFocus.X,
 			ClampedFocus.Y - SidelineOffsetCm,
 			HeightCm
 		);
-		LookAtTarget = ClampedFocus;
-		DesiredFOV = DefaultWideFOV;
+		OutLookAt = ClampedFocus;
+		OutFOV = DefaultWideFOV;
 		break;
 	}
-	}
-
-	const FVector NewLocation = FMath::VInterpTo(GetActorLocation(), DesiredLocation, DeltaTime, InterpSpeed);
-	SetActorLocation(NewLocation);
-
-	const FRotator DesiredRotation = (LookAtTarget - NewLocation).Rotation();
-	SetActorRotation(FMath::RInterpTo(GetActorRotation(), DesiredRotation, DeltaTime, InterpSpeed));
-
-	if (CameraComponent)
-	{
-		CameraComponent->SetFieldOfView(FMath::FInterpTo(CameraComponent->FieldOfView, DesiredFOV, DeltaTime, InterpSpeed));
 	}
 }
 

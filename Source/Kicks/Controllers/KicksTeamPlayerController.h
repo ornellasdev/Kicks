@@ -46,6 +46,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Match|Substitution")
 	void RequestSubstitution(int32 OutSlotIndex, int32 BenchIndex);
 
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Camera")
+	void SnapCameraToTargets();
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -224,5 +227,6 @@ private:
 	bool bChipModifierHeld = false;
 	bool bRightStickClickHeld = false;
 	bool bDirectionalSwitchConsumed = false;
+	bool bCameraSnappedOnce = false;
 	int32 OffenseQuickIndex = 0;
 };

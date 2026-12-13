@@ -305,6 +305,17 @@ def setup_blueprints(input_data: dict, mats: dict) -> dict:
     }
 
 
+def try_set_prop(obj, prop_names, value):
+    for prop_name in prop_names:
+        try:
+            obj.set_editor_property(prop_name, value)
+            return prop_name
+        except Exception:
+            continue
+    unreal.log_warning(f"KICKS Setup: nenhuma propriedade encontrada em {obj} para {prop_names}.")
+    return None
+
+
 def spawn_box_mesh(
     actor_subsys,
     label: str,
@@ -328,14 +339,89 @@ def spawn_box_mesh(
 def build_pitch_level(level_path: str, gamemode_bp: unreal.Blueprint, mats: dict) -> None:
     level_subsys = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     actor_subsys = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    editor_subsys = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
 
-    level_subsys.new_level(level_path)
+    if EDITOR_ASSET.does_asset_exist(level_path):
+        cur_world = editor_subsys.get_editor_world()
+        cur_pkg = cur_world.get_outer().get_path_name() if cur_world and cur_world.get_outer() else ""
+        if cur_pkg != level_path:
+            loaded = level_subsys.load_level(level_path)
+            if not loaded:
+                raise RuntimeError(f"KICKS Setup: falha ao carregar nivel existente {level_path}")
 
-    # Iluminação base + atmosfera
-    dir_light = actor_subsys.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 1500), unreal.Rotator(-50, 35, 0))
+        active_world = editor_subsys.get_editor_world()
+        active_pkg = active_world.get_outer().get_path_name() if active_world and active_world.get_outer() else ""
+        if active_pkg != level_path:
+            raise RuntimeError(f"KICKS Setup: mundo ativo '{active_pkg}' difere do esperado '{level_path}'")
+
+        replaceable_classes = (
+            unreal.DirectionalLight,
+            unreal.SkyLight,
+            unreal.SkyAtmosphere,
+            unreal.ExponentialHeightFog,
+            unreal.PostProcessVolume,
+            unreal.PlayerStart,
+            unreal.StaticMeshActor,
+        )
+        removed_count = 0
+        for existing_actor in list(actor_subsys.get_all_level_actors()):
+            if isinstance(existing_actor, replaceable_classes):
+                if actor_subsys.destroy_actor(existing_actor):
+                    removed_count += 1
+        unreal.log(f"KICKS Setup: Nivel existente {level_path} limpo ({removed_count} atores removidos).")
+    else:
+        created = level_subsys.new_level(level_path)
+        if not created:
+            raise RuntimeError(f"KICKS Setup: falha ao criar novo nivel {level_path}")
+
+    # Iluminação base + atmosfera + fog + exposição
+    sun_rot = unreal.Rotator(roll=0.0, pitch=-50.0, yaw=35.0)
+    dir_light = actor_subsys.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 1500), sun_rot)
     dir_light.set_actor_label("SunLight")
-    actor_subsys.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 1200), unreal.Rotator(0, 0, 0))
-    actor_subsys.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+    dir_light.set_actor_rotation(sun_rot, False)
+    dir_comp = dir_light.get_component_by_class(unreal.DirectionalLightComponent)
+    if dir_comp:
+        dir_comp.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
+        dir_comp.set_editor_property("intensity", 8.0)
+        try_set_prop(dir_comp, ["atmosphere_sun_light", "used_as_atmosphere_sun_light"], True)
+    actual_rot = dir_light.get_actor_rotation()
+    unreal.log(
+        f"KICKS Setup: SunLight rot(pitch={actual_rot.pitch:.1f}, yaw={actual_rot.yaw:.1f}, roll={actual_rot.roll:.1f}) "
+        f"mobility={dir_comp.get_editor_property('mobility') if dir_comp else 'None'} "
+        f"intensity={dir_comp.get_editor_property('intensity') if dir_comp else 'None'}"
+    )
+
+    sky_light = actor_subsys.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 1200), unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0))
+    sky_light.set_actor_label("StadiumSkyLight")
+    sky_comp = sky_light.get_component_by_class(unreal.SkyLightComponent)
+    if sky_comp:
+        sky_comp.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
+        sky_comp.set_editor_property("real_time_capture", True)
+        sky_comp.set_editor_property("intensity", 1.5)
+        try_set_prop(sky_comp, ["lower_hemisphere_is_black"], False)
+    unreal.log(
+        f"KICKS Setup: SkyLight mobility={sky_comp.get_editor_property('mobility') if sky_comp else 'None'} "
+        f"real_time_capture={sky_comp.get_editor_property('real_time_capture') if sky_comp else 'None'} "
+        f"intensity={sky_comp.get_editor_property('intensity') if sky_comp else 'None'}"
+    )
+
+    sky_atmo = actor_subsys.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0), unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0))
+    sky_atmo.set_actor_label("StadiumAtmosphere")
+
+    height_fog = actor_subsys.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(0, 0, 0), unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0))
+    height_fog.set_actor_label("StadiumFog")
+
+    ppv = actor_subsys.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0), unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0))
+    ppv.set_actor_label("StadiumExposurePPV")
+    try_set_prop(ppv, ["unbound"], True)
+    ppv_settings = ppv.get_editor_property("settings")
+    try_set_prop(ppv_settings, ["override_auto_exposure_min_brightness"], True)
+    try_set_prop(ppv_settings, ["auto_exposure_min_brightness"], 0.5)
+    try_set_prop(ppv_settings, ["override_auto_exposure_max_brightness"], True)
+    try_set_prop(ppv_settings, ["auto_exposure_max_brightness"], 2.0)
+    try_set_prop(ppv_settings, ["override_auto_exposure_bias"], True)
+    try_set_prop(ppv_settings, ["auto_exposure_bias"], 0.0)
+    ppv.set_editor_property("settings", ppv_settings)
 
     # PlayerStart neutro
     actor_subsys.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(0, 0, 100), unreal.Rotator(0, 0, 0))
@@ -377,10 +463,23 @@ def build_pitch_level(level_path: str, gamemode_bp: unreal.Blueprint, mats: dict
     spawn_box_mesh(actor_subsys, "LED_Board_North_NeonStrip", unreal.Vector(0.0, 3835.0, 102.0), unreal.Vector(102.0, 0.06, 0.12), mats["neon"])
 
     # Configura GameMode Override no WorldSettings
-    world = unreal.EditorLevelLibrary.get_editor_world()
+    world = editor_subsys.get_editor_world()
+    gm_name = "None"
     if world:
         ws = world.get_world_settings()
         ws.set_editor_property("default_game_mode", gamemode_bp.generated_class())
+        gm_cls = ws.get_editor_property("default_game_mode")
+        gm_name = gm_cls.get_name() if gm_cls else "None"
+
+    all_actors = list(actor_subsys.get_all_level_actors())
+    dir_lights = sum(1 for a in all_actors if isinstance(a, unreal.DirectionalLight))
+    sky_lights = sum(1 for a in all_actors if isinstance(a, unreal.SkyLight))
+    static_meshes = sum(1 for a in all_actors if isinstance(a, unreal.StaticMeshActor))
+    active_pkg = world.get_outer().get_path_name() if world and world.get_outer() else "None"
+    unreal.log(
+        f"KICKS Setup: Verificacao {active_pkg} -> dir_lights={dir_lights}, sky_lights={sky_lights}, "
+        f"static_meshes={static_meshes}, default_game_mode={gm_name}"
+    )
 
     level_subsys.save_current_level()
     unreal.log(f"KICKS Setup: Nivel salvo em {level_path}.")
@@ -395,7 +494,7 @@ def main() -> None:
     build_pitch_level("/Game/Maps/L_KicksTraining", bps["training_gm"], mats)
     build_pitch_level("/Game/Maps/L_KicksStadium", bps["match_gm"], mats)
 
-    EDITOR_ASSET.save_directory("/Game", only_if_is_dirty=False, recursive=True)
+    EDITOR_ASSET.save_directory("/Game", only_if_is_dirty=True, recursive=True)
     unreal.log("KICKS Setup: Vertical Slice completo criado com sucesso!")
 
 

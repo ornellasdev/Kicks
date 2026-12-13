@@ -31,6 +31,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Camera")
 	void SetCameraMode(EKicksCameraMode NewMode) { CameraMode = NewMode; }
 
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Camera")
+	void SnapToTargets();
+
 	UFUNCTION(BlueprintPure, Category = "Kicks|Camera")
 	EKicksCameraMode GetCameraMode() const { return CameraMode; }
 
@@ -103,4 +106,5 @@ protected:
 
 private:
 	FVector ComputeFocusPoint() const;
+	void ComputeCameraPose(FVector& OutLocation, FVector& OutLookAt, float& OutFOV, float& OutInterpSpeed) const;
 };

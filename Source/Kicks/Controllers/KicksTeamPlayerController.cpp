@@ -235,6 +235,8 @@ void AKicksTeamPlayerController::InitializeCameraRig()
 	if (CameraRig)
 	{
 		RefreshCameraTargets();
+		CameraRig->SnapToTargets();
+		bCameraSnappedOnce = true;
 		SetViewTarget(CameraRig);
 	}
 }
@@ -246,7 +248,8 @@ void AKicksTeamPlayerController::RefreshCameraTargets()
 		return;
 	}
 
-	if (AKicksBall* MatchBall = ResolveMatchBall())
+	AKicksBall* MatchBall = ResolveMatchBall();
+	if (MatchBall)
 	{
 		CameraRig->SetPrimaryTarget(MatchBall);
 		CameraRig->SetSecondaryTarget(ActiveAthlete);
@@ -255,6 +258,45 @@ void AKicksTeamPlayerController::RefreshCameraTargets()
 	{
 		CameraRig->SetPrimaryTarget(ActiveAthlete);
 		CameraRig->SetSecondaryTarget(nullptr);
+	}
+
+	if (IsLocalController())
+	{
+		if (GetViewTarget() != CameraRig)
+		{
+			SetViewTarget(CameraRig);
+		}
+
+		if (!bCameraSnappedOnce && (MatchBall || ActiveAthlete))
+		{
+			CameraRig->SnapToTargets();
+			bCameraSnappedOnce = true;
+		}
+	}
+}
+
+void AKicksTeamPlayerController::SnapCameraToTargets()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	if (!CameraRig)
+	{
+		InitializeCameraRig();
+	}
+
+	if (CameraRig)
+	{
+		RefreshCameraTargets();
+		CameraRig->SnapToTargets();
+		bCameraSnappedOnce = true;
+
+		if (GetViewTarget() != CameraRig)
+		{
+			SetViewTarget(CameraRig);
+		}
 	}
 }
 

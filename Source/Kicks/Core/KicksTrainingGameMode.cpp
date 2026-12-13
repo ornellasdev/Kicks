@@ -277,6 +277,17 @@ void AKicksTrainingGameMode::ResetTrainingDrill(bool bRestoreFullStamina)
 	}
 
 	KicksGS->SetMatchPhase(EKicksMatchPhase::Playing);
+
+	if (UWorld* World = GetWorld())
+	{
+		for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+		{
+			if (AKicksTeamPlayerController* KicksPC = Cast<AKicksTeamPlayerController>(It->Get()))
+			{
+				KicksPC->SnapCameraToTargets();
+			}
+		}
+	}
 }
 
 void AKicksTrainingGameMode::SetGoalkeeperEnabled(bool bEnabled)
