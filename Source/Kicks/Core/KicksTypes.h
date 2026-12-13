@@ -885,6 +885,78 @@ struct KICKS_API FKicksTrainingSessionStats
 	float RemainingChallengeSeconds = 0.0f;
 };
 
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksPendingSubstitution
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Match|Substitution")
+	int32 OutFormationSlotIndex = -1;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Match|Substitution")
+	int32 BenchIndex = -1;
+};
+
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksMatchPauseState
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Match|Pause")
+	bool bIsPaused = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Match|Pause")
+	EKicksTeamSide RequestedByTeam = EKicksTeamSide::None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Match|Pause")
+	float RemainingSeconds = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Match|Pause")
+	bool bPauseQueuedForNextStoppage = false;
+};
+
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksPlayerCardViewData
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|UI|Card")
+	FString DisplayName = TEXT("Athlete");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|UI|Card")
+	EKicksFieldRole PrimaryRole = EKicksFieldRole::CM;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|UI|Card")
+	int32 OverallRating = 70;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|UI|Card")
+	float SprintStamina01 = 1.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|UI|Card")
+	float MaxCapStamina01 = 1.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|UI|Card")
+	int32 Pace = 70;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|UI|Card")
+	int32 Shooting = 70;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|UI|Card")
+	int32 Passing = 70;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|UI|Card")
+	int32 Dribbling = 70;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|UI|Card")
+	int32 Defending = 70;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|UI|Card")
+	int32 Physical = 70;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|UI|Card")
+	bool bIsOpponent = false;
+};
+
 /**
  * Dimensões oficiais do campo em centímetros (1 UU = 1 cm).
  */

@@ -54,6 +54,8 @@ void AKicksAthleteCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 	DOREPLIFETIME(AKicksAthleteCharacter, FormationSlotIndex);
 	DOREPLIFETIME(AKicksAthleteCharacter, YellowCardCount);
 	DOREPLIFETIME(AKicksAthleteCharacter, bIsSentOff);
+	DOREPLIFETIME(AKicksAthleteCharacter, AthleteDisplayName);
+	DOREPLIFETIME(AKicksAthleteCharacter, PrimaryRole);
 }
 
 void AKicksAthleteCharacter::SetTeamSide(EKicksTeamSide NewTeamSide)
@@ -86,6 +88,29 @@ void AKicksAthleteCharacter::SetFormationSlotIndex(int32 NewSlotIndex)
 	if (HasAuthority())
 	{
 		FormationSlotIndex = NewSlotIndex;
+	}
+}
+
+void AKicksAthleteCharacter::ApplyProceduralProfile(const FKicksProceduralAthleteRecord& Profile)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (!Profile.FullName.IsEmpty())
+	{
+		AthleteDisplayName = Profile.FullName;
+	}
+	PrimaryRole = Profile.PrimaryRole;
+
+	if (AttributeComponent)
+	{
+		AttributeComponent->SetStats(Profile.Stats);
+	}
+	if (StaminaComponent)
+	{
+		StaminaComponent->ResetFullStamina();
 	}
 }
 

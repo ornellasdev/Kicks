@@ -8,8 +8,10 @@
 class AKicksAthleteCharacter;
 class AKicksBall;
 class AKicksGoalVolume;
+class AKicksPlayerState;
 class AKicksRefereeManager;
 class AKicksTeamManager;
+class AKicksTeamPlayerController;
 
 UCLASS()
 class KICKS_API AKicksGameMode : public AGameModeBase
@@ -28,6 +30,15 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Match")
 	void PositionTeamsForKickoff();
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Match|Pause")
+	bool RequestMatchPause(AKicksTeamPlayerController* RequestingPC);
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Match|Pause")
+	void ResumeFromMatchPause(AKicksTeamPlayerController* RequestingPC);
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Match|Substitution")
+	bool RequestQueueSubstitution(AKicksTeamPlayerController* RequestingPC, int32 OutSlotIndex, int32 BenchIndex);
 
 protected:
 	virtual void BeginPlay() override;
@@ -68,6 +79,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Match|Arena")
 	float GoldenGoalPauseSeconds = 3.5f;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Match|Pause")
+	float PauseMaxDurationSeconds = 35.0f;
+
 	void ResetBallToCenter(AKicksGameState* KicksGS);
 
 private:
@@ -76,6 +90,8 @@ private:
 	FTimerHandle GoldenGoalTimerHandle;
 	bool bMatchActorsInitialized = false;
 	bool bMatchResultReported = false;
+	EKicksMatchPhase PhaseBeforePause = EKicksMatchPhase::Playing;
+	float PauseSyncAccumulator = 0.0f;
 
 	void EnsureMatchActorsInitialized();
 	void SpawnGoalVolumesIfNeeded();
@@ -83,6 +99,9 @@ private:
 	void SetupTeamManagersAndRoster(AKicksGameState* KicksGS);
 	void FillTeamRosterToLimit(AKicksTeamManager* Manager, EKicksTeamSide Side);
 	AKicksAthleteCharacter* FindStartingAthleteForTeam(const AKicksTeamManager* Manager) const;
+	AKicksPlayerState* FindPlayerStateForTeam(const AKicksGameState* KicksGS, EKicksTeamSide TeamSide) const;
+	void ActivateMatchPause(AKicksGameState* KicksGS, EKicksTeamSide RequestingTeam, AKicksPlayerState* RequestingPS);
+	void ApplyPendingSubstitutionsForBothTeams(AKicksGameState* KicksGS);
 	void ResetBallAfterGoal();
 	void StartSecondHalf();
 	void StartGoldenGoal();

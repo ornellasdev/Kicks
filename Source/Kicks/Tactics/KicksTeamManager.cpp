@@ -1,6 +1,8 @@
 #include "Tactics/KicksTeamManager.h"
 #include "Ball/KicksBall.h"
 #include "Characters/KicksAthleteCharacter.h"
+#include "Characters/KicksAthleteGenerator.h"
+#include "Core/KicksPlayerState.h"
 #include "Net/UnrealNetwork.h"
 
 AKicksTeamManager::AKicksTeamManager()
@@ -32,6 +34,8 @@ void AKicksTeamManager::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	DOREPLIFETIME(AKicksTeamManager, TeamSide);
 	DOREPLIFETIME(AKicksTeamManager, ActivePlan);
 	DOREPLIFETIME(AKicksTeamManager, ActiveQuickTactics);
+	DOREPLIFETIME(AKicksTeamManager, BenchRoster);
+	DOREPLIFETIME(AKicksTeamManager, PendingSubstitutions);
 }
 
 void AKicksTeamManager::Tick(float DeltaTime)
@@ -550,4 +554,134 @@ TArray<FKicksFormationSlot> AKicksTeamManager::GetFormationSlots(EKicksFormation
 	}
 
 	return Slots;
+}
+
+void AKicksTeamManager::InitializeDefaultBench(int32 SeedOffset)
+{
+	if (!HasAuthority() || !BenchRoster.IsEmpty())
+	{
+		return;
+	}
+
+	static const EKicksFieldRole BenchRoles[7] = {
+		EKicksFieldRole::GK,
+		EKicksFieldRole::CB,
+		EKicksFieldRole::LB,
+		EKicksFieldRole::CDM,
+		EKicksFieldRole::CM,
+		EKicksFieldRole::LW,
+		EKicksFieldRole::ST
+	};
+
+	for (int32 Idx = 0; Idx < 7; ++Idx)
+	{
+		FKicksProceduralAthleteRecord Reserve = UKicksAthleteGenerator::GenerateLocalPreviewAthlete(BenchRoles[Idx], SeedOffset + Idx + 1);
+		BenchRoster.Add(Reserve);
+	}
+}
+
+bool AKicksTeamManager::QueueSubstitution(int32 OutFormationSlotIndex, int32 BenchIndex)
+{
+	if (!HasAuthority() || !BenchRoster.IsValidIndex(BenchIndex))
+	{
+		return false;
+	}
+
+	AKicksAthleteCharacter* OutAthlete = nullptr;
+	for (AKicksAthleteCharacter* Candidate : Roster)
+	{
+		if (Candidate && Candidate->GetFormationSlotIndex() == OutFormationSlotIndex && !Candidate->IsSentOff())
+		{
+			OutAthlete = Candidate;
+			break;
+		}
+	}
+
+	if (!OutAthlete)
+	{
+		return false;
+	}
+
+	for (const FKicksPendingSubstitution& Existing : PendingSubstitutions)
+	{
+		if (Existing.OutFormationSlotIndex == OutFormationSlotIndex || Existing.BenchIndex == BenchIndex)
+		{
+			return false;
+		}
+	}
+
+	FKicksPendingSubstitution NewSub;
+	NewSub.OutFormationSlotIndex = OutFormationSlotIndex;
+	NewSub.BenchIndex = BenchIndex;
+	PendingSubstitutions.Add(NewSub);
+	return true;
+}
+
+int32 AKicksTeamManager::ApplyQueuedSubstitutions(AKicksPlayerState* TeamPlayerState)
+{
+	if (!HasAuthority() || !TeamPlayerState || PendingSubstitutions.IsEmpty())
+	{
+		return 0;
+	}
+
+	int32 AppliedCount = 0;
+	TArray<int32> UsedBenchIndices;
+	TArray<FKicksPendingSubstitution> RemainingSubs;
+
+	for (const FKicksPendingSubstitution& Sub : PendingSubstitutions)
+	{
+		if (!BenchRoster.IsValidIndex(Sub.BenchIndex))
+		{
+			continue;
+		}
+
+		AKicksAthleteCharacter* OutAthlete = nullptr;
+		for (AKicksAthleteCharacter* Candidate : Roster)
+		{
+			if (Candidate && Candidate->GetFormationSlotIndex() == Sub.OutFormationSlotIndex && !Candidate->IsSentOff())
+			{
+				OutAthlete = Candidate;
+				break;
+			}
+		}
+
+		if (!OutAthlete)
+		{
+			continue;
+		}
+
+		if (!TeamPlayerState->ConsumeSubstitution())
+		{
+			RemainingSubs.Add(Sub);
+			continue;
+		}
+
+		const FKicksProceduralAthleteRecord& IncomingProfile = BenchRoster[Sub.BenchIndex];
+		OutAthlete->ApplyProceduralProfile(IncomingProfile);
+		UsedBenchIndices.Add(Sub.BenchIndex);
+		++AppliedCount;
+
+		OnSubstitutionExecuted.Broadcast(TeamSide, Sub.OutFormationSlotIndex, IncomingProfile.FullName);
+	}
+
+	PendingSubstitutions = MoveTemp(RemainingSubs);
+
+	// Remove reservas utilizados em ordem decrescente de índice e ajusta pendentes restantes
+	UsedBenchIndices.Sort([](int32 A, int32 B) { return A > B; });
+	for (const int32 RemovedIdx : UsedBenchIndices)
+	{
+		if (BenchRoster.IsValidIndex(RemovedIdx))
+		{
+			BenchRoster.RemoveAt(RemovedIdx);
+			for (FKicksPendingSubstitution& RemSub : PendingSubstitutions)
+			{
+				if (RemSub.BenchIndex > RemovedIdx)
+				{
+					--RemSub.BenchIndex;
+				}
+			}
+		}
+	}
+
+	return AppliedCount;
 }

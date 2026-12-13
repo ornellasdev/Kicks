@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KICKS brand guide</title>
+<meta name="claude:search" content="Guia de identidade visual do KICKS, um jogo de futebol competitivo. Mostra o conceito da marca, o logotipo inclinado com o K cortado, a paleta roxo elétrico, verde neon, preto carbono e branco, a tipografia e aplicações em HUD, menu, key art, ícone e posts de redes sociais. Também chamado de brand book ou manual de marca.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--c:#101014;--c2:#1c1c23;--c3:#2a2a33;--mut:#5c5c6e;--line:#e6e6ee;--soft:#f3f3f7;--p:#7c3aed;--pd:#5b21b6;--pl:#c4b5fd;--n:#bfff00;--w:#fff}
+:root[data-theme=dark],:root[data-theme=light]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--w);color:var(--c);font:17px/1.6 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:900;line-height:1.02;margin:0;letter-spacing:-.02em}
+h2{font-size:clamp(36px,5vw,52px);margin-bottom:14px}
+h3{font-size:22px;margin-bottom:8px;font-weight:800;letter-spacing:-.01em}
+p{margin:0 0 12px;max-width:66ch}
+.band{padding-block:clamp(44px,6vw,96px);padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.lead{font-size:20px;max-width:60ch}
+.mut{color:var(--mut)}
+.sm{font-size:14px;color:var(--mut)}
+.dark{background:var(--c);color:var(--w)}.dark .mut,.dark .sm{color:#a9a9ba}
+.soft{background:var(--soft)}
+.grid{display:grid;gap:20px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+svg{display:block;max-width:100%}
+nav{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .in{display:flex;align-items:center;gap:20px;padding:10px max(5vw,16px);max-width:none}
+nav .scroll{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav a{flex:none;color:var(--c);text-decoration:none;font-weight:700;font-size:15px;padding:10px 14px;border-radius:999px}
+nav a:hover,nav a:focus-visible{background:var(--soft)}
+:focus-visible{outline:3px solid var(--p);outline-offset:2px}
+.hero .in{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:40px;align-items:center}
+.hero h1{font-size:clamp(40px,6vw,64px);margin:30px 0 14px}
+.tag{font-weight:900;font-size:24px;color:var(--p);letter-spacing:-.01em}
+.pill{display:inline-flex;gap:8px;align-items:center;padding:8px 16px 8px 8px;background:var(--soft);border-radius:999px;font-size:14px;font-weight:700;margin:6px 6px 0 0}
+.pill i{width:22px;height:22px;border-radius:50%;display:block;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
+.card{background:var(--w);border-radius:24px;padding:26px;border:1px solid var(--line)}
+.soft .card{border-color:transparent}
+.dark .card{background:var(--c2);border-color:transparent}
+.logo-box{border-radius:24px;display:grid;place-items:center;padding:clamp(30px,5vw,60px);min-height:210px;position:relative}
+.logo-box .cap{position:absolute;left:18px;bottom:12px;font-size:13px;font-weight:700;opacity:.75}
+.btn{font:800 16px Figtree,sans-serif;min-height:48px;padding:0 22px;border-radius:999px;border:0;background:var(--c);color:#fff;cursor:pointer}
+.btn.g{background:var(--soft);color:var(--c)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.sw{border-radius:24px;overflow:hidden;border:1px solid var(--line);background:#fff}
+.sw .chip{height:160px;padding:20px;display:flex;align-items:flex-end;font-weight:900;font-size:28px;line-height:1;letter-spacing:-.02em}
+.sw .meta{padding:14px 20px 18px;font-size:14px}
+code{font:600 14px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}.sw code{font:700 14px ui-monospace,Menlo,monospace}
+.prop{display:flex;height:60px;border-radius:999px;overflow:hidden;margin:20px 0 8px;border:1px solid var(--line)}
+.prop div{display:flex;align-items:center;padding-left:16px;font-weight:800;font-size:14px}
+.mini{display:flex;gap:8px;flex-wrap:wrap}
+.mini div{flex:1 1 120px;border-radius:16px;padding:14px;font-size:13px;font-weight:700;min-height:78px;display:flex;flex-direction:column;justify-content:flex-end}
+.spec{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 20px;align-items:baseline;border-top:1px solid var(--line);padding:18px 0}
+.frame{border-radius:24px;overflow:hidden;background:#000}
+.frame svg{width:100%;height:auto}
+.dont .x{position:absolute;top:12px;right:14px;width:28px;height:28px;border-radius:50%;background:#ff3b5c;color:#fff;font-weight:900;display:grid;place-items:center}
+.ranks{display:flex;flex-wrap:wrap;gap:10px}
+.rk{display:flex;align-items:center;gap:10px;padding:8px 18px 8px 8px;background:#fff;border-radius:999px;font-weight:800;font-size:15px}
+.rk i{width:30px;height:30px;border-radius:50%;display:block}
+.voice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.voice div{padding:18px 20px;border-radius:20px;background:var(--soft);font-weight:600}
+.voice .y{background:var(--n)}
+.voice small{display:block;font-weight:800;font-size:13px;margin-bottom:4px;opacity:.65}
+table{border-collapse:collapse;width:100%;font-size:16px}
+th,td{text-align:left;padding:14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:800;color:var(--mut);font-size:14px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--c);color:#fff;font-weight:800;padding:12px 20px;border-radius:999px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+@keyframes hop{0%,100%{transform:translateY(0)}45%{transform:translateY(-14px)}}
+.hop{animation:hop 1.6s cubic-bezier(.3,0,.3,1) infinite;transform-box:fill-box;transform-origin:center}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.hop{animation:none}.toast{transition:none}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.spec{grid-template-columns:1fr}.voice{grid-template-columns:1fr}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<nav><div class="in"><svg width="84" height="20" viewBox="0 0 420 100" class="wm" data-m="#101014" data-a="#7c3aed" aria-label="KICKS"></svg>
+<div class="scroll">
+<a href="#conceito">Conceito</a><a href="#logo">Logo</a><a href="#cores">Cores</a><a href="#tipografia">Tipografia</a><a href="#formas">Formas</a><a href="#hud">HUD</a><a href="#menu">Menu</a><a href="#key-art">Key art</a><a href="#redes">Redes</a><a href="#voz">Voz</a>
+</div></div></nav>
+
+<header class="band hero"><div class="in">
+<div>
+<svg viewBox="0 0 420 100" class="wm" data-m="#101014" data-a="#7c3aed" style="width:min(100%,520px)" aria-label="KICKS"></svg>
+<h1>Identidade visual v2.0</h1>
+<p class="tag">Your Skills. Your Game.</p>
+<p class="lead">Direção 100% inspirada no GOALS: jogo em primeiro lugar, formas ousadas e divertidas, interface limpa e muito espaço. O logotipo mantém o gesto do corte: o K com a perna solta em neon, como o drible que tira o marcador da jogada.</p>
+<div><span class="pill"><i style="background:#7c3aed"></i>Roxo Elétrico</span><span class="pill"><i style="background:#bfff00"></i>Verde Neon</span><span class="pill"><i style="background:#101014"></i>Preto Carbono</span><span class="pill"><i style="background:#fff"></i>Branco</span></div>
+</div>
+<div class="frame" style="background:none"><svg id="ka-hero" viewBox="0 0 800 680" role="img" aria-label="Key art: dois atletas disputando a bola sobre formas redondas"></svg></div>
+</div></header>
+
+<section class="band soft" id="conceito"><div class="in">
+<h2>O corte</h2>
+<p class="lead">Em futebol, cortar é tirar o marcador da jogada com um movimento de corpo. No KICKS, ganhar depende só disso: habilidade. O logotipo guarda esse gesto na perna solta do K, e o resto da marca segue a linguagem do GOALS: jogo primeiro, formas, cor e movimento.</p>
+<div class="grid g3" style="margin-top:30px">
+<div class="card"><h3>Jogo primeiro</h3><p class="mut">A marca abre espaço para o gameplay. Interface que some na partida, telas com uma ação clara e nada de ruído visual.</p></div>
+<div class="card"><h3>Ousado e divertido</h3><p class="mut">Letras pesadas e arredondadas, cores chapadas em formas grandes e movimento com quique. Competitivo sem ser agressivo.</p></div>
+<div class="card"><h3>Justo</h3><p class="mut">Zero Pay-to-Win também é estética: a UI nunca empurra compra. O destaque vai para o que o jogador conquistou em campo.</p></div>
+</div>
+
+<h3 style="margin-top:44px">GOALS como referência</h3>
+<p class="mut">O GOALS é a régua de tom, atitude e linguagem visual. A marca do KICKS continua própria: nome, logotipo, monograma e paleta não vêm dele.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Do GOALS</th><th>Como vira KICKS</th></tr></thead>
+<tbody>
+<tr><td><b>Gameplay em primeiro lugar</b></td><td>HUD mínimo e configurável; campo natural e legível; a marca vive nos menus e no marketing.</td></tr>
+<tr><td><b>Formas, cor, contraste e movimento</b></td><td>Círculos, pílulas e cartões bem arredondados em roxo e neon chapados sobre branco ou carbono.</td></tr>
+<tr><td><b>Semi-realista estilizado</b></td><td>Atletas procedurais com proporções reais e materiais simplificados; key art com recorte limpo e fundo de cor sólida.</td></tr>
+<tr><td><b>Atletas únicos e cultura do futebol</b></td><td>Cada atleta tem cartão próprio (nome, nacionalidade, arquétipo); a comunicação celebra jogadas, não estrelas pagas.</td></tr>
+<tr><td><b>Pronto para esports</b></td><td>Placar, overlays e emblemas de divisão desenhados para transmissão desde a v1.0.</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="logo"><div class="in">
+<h2>Logotipo</h2>
+<p class="lead">Desenhado do zero em grade de 100 unidades de altura, haste de 22, chanfros a 45° e inclinação de 12°. A perna do primeiro K fica solta e na cor de destaque: é o corte. O peso e a geometria do logotipo contrastam de propósito com as formas redondas do resto da marca.</p>
+<div class="grid g2" style="margin-top:30px">
+<div class="logo-box" style="background:#fff;border:1px solid var(--line)"><svg viewBox="0 0 420 100" class="wm" data-m="#101014" data-a="#7c3aed" style="width:100%"></svg><span class="cap">Principal, sobre branco</span></div>
+<div class="logo-box" style="background:var(--c);color:#fff"><svg viewBox="0 0 420 100" class="wm" data-m="#fff" data-a="#bfff00" style="width:100%"></svg><span class="cap">Sobre Preto Carbono</span></div>
+<div class="logo-box" style="background:var(--p);color:#fff"><svg viewBox="0 0 420 100" class="wm" data-m="#fff" data-a="#bfff00" style="width:100%"></svg><span class="cap">Sobre Roxo Elétrico</span></div>
+<div class="logo-box" style="background:var(--n)"><svg viewBox="0 0 420 100" class="wm" data-m="#101014" data-a="#101014" style="width:100%"></svg><span class="cap">Monocromático, sobre Verde Neon</span></div>
+</div>
+<div class="row" style="margin-top:20px">
+<button class="btn" data-copy="wm">Copiar SVG do logotipo</button>
+<button class="btn g" data-copy="mono">Copiar SVG do monograma</button>
+<button class="btn g" data-copy="icon">Copiar SVG do ícone</button>
+</div>
+
+<div class="grid g3" style="margin-top:44px">
+<div class="card"><h3>Monograma</h3><p class="mut">O K cortado. Para avatar, favicon, marca d'água de replay e espaços com menos de 120 px.</p>
+<div class="row" style="gap:18px;margin-top:16px"><svg viewBox="0 0 114 100" class="mono" data-m="#101014" data-a="#7c3aed" style="width:92px"></svg><svg viewBox="0 0 512 512" class="ico" style="width:92px"></svg><svg viewBox="0 0 512 512" class="ico" style="width:44px"></svg></div></div>
+<div class="card"><h3>Área de proteção</h3><p class="mut">Deixe livre em volta a largura de uma haste do I (22 u). Nada entra nesse espaço.</p>
+<svg viewBox="-40 -30 500 160" style="margin-top:12px"><rect x="-22" y="-22" width="464" height="144" rx="8" fill="none" stroke="#7c3aed" stroke-dasharray="6 6" stroke-width="2"/><rect x="-22" y="-22" width="22" height="22" fill="#bfff00"/><g class="wmg" data-m="#101014" data-a="#7c3aed"></g></svg></div>
+<div class="card"><h3>Tamanho mínimo</h3><p class="mut">Logotipo: 80 px de largura em tela, 20 mm impresso. Abaixo disso, use o monograma (mínimo 16 px).</p>
+<div class="row" style="gap:22px;margin-top:22px"><svg viewBox="0 0 420 100" class="wm" data-m="#101014" data-a="#7c3aed" style="width:80px"></svg><svg viewBox="0 0 114 100" class="mono" data-m="#101014" data-a="#7c3aed" style="width:18px"></svg></div></div>
+</div>
+
+<h3 style="margin-top:44px">Não faça</h3>
+<div class="grid g4" style="margin-top:12px">
+<div class="logo-box dont" style="background:var(--soft);min-height:150px"><span class="x">×</span><svg viewBox="0 0 420 100" class="wm" data-m="#101014" data-a="#7c3aed" style="width:100%;transform:scaleX(1.35) skewX(12deg)"></svg><span class="cap">Distorcer ou reinclinar</span></div>
+<div class="logo-box dont" style="background:var(--soft);min-height:150px"><span class="x">×</span><svg viewBox="0 0 420 100" class="wm" data-m="#7c3aed" data-a="#101014" style="width:100%"></svg><span class="cap">Trocar as cores das partes</span></div>
+<div class="logo-box dont" style="background:#2f7d3a;min-height:150px"><span class="x">×</span><svg viewBox="0 0 420 100" class="wm" data-m="#7c3aed" data-a="#bfff00" style="width:100%"></svg><span class="cap">Usar sem contraste</span></div>
+<div class="logo-box dont" style="background:var(--soft);min-height:150px"><span class="x">×</span><div style="font:900 60px Figtree,sans-serif;letter-spacing:-.04em">KICKS<span style="color:#7c3aed">.</span></div><span class="cap">Redigitar com fonte</span></div>
+</div>
+</div></section>
+
+<section class="band soft" id="cores"><div class="in">
+<h2>Cores</h2>
+<p class="lead">A paleta oficial do GDD, usada do jeito GOALS: cores chapadas em formas grandes, muito branco e carbono para respirar, e o neon guardado para o que importa.</p>
+<div class="grid g4" style="margin-top:30px" id="sw"></div>
+<div class="prop"><div style="flex:45;background:#fff">45% Branco</div><div style="flex:30;background:#101014;color:#fff">30% Carbono</div><div style="flex:18;background:#7c3aed;color:#fff">18% Roxo</div><div style="flex:7;background:#bfff00;padding-left:8px">7%</div></div>
+<p class="sm">Proporção em marketing e redes. Nos menus do jogo o carbono vira a base (fundo escuro, cartões brancos e roxos); na partida, o gramado domina e a UI fica no mínimo.</p>
+
+<div class="grid g2" style="margin-top:36px">
+<div><h3>Apoio</h3><div class="mini" id="neu"></div></div>
+<div><h3>Funcionais</h3><div class="mini" id="fun"></div><p class="sm" style="margin-top:10px">Vermelho e amarelo só para estados (erro, cartões, alerta). Rosa só no radar, para o time visitante.</p></div>
+</div>
+
+<h3 style="margin-top:36px">Divisões do Kicks Ranked</h3>
+<p class="mut">Cada divisão tem uma cor própria, só no emblema e na barra de MMR. Kicks Pro é a única com as cores da marca.</p>
+<div class="ranks" id="ranks" style="margin-top:14px"></div>
+
+<h3 style="margin-top:36px">Contraste verificado</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Combinação</th><th>Razão</th><th>Uso</th></tr></thead><tbody id="ct"></tbody></table></div>
+</div></section>
+
+<section class="band" id="tipografia"><div class="in">
+<h2>Tipografia</h2>
+<p class="lead">Figtree para marca, menus e redes: geométrica, amigável e muito pesada nos pesos altos. Dentro da partida, Barlow Condensed, que cabe nome e atributos em pouco espaço, como no HUD do GOALS. As duas são gratuitas (SIL Open Font License) e entram na Unreal como Font Face.</p>
+<div class="grid g2" style="margin-top:30px">
+<div class="card" style="background:var(--c);color:#fff;border:0"><p class="sm" style="color:#a9a9ba">Display e números · Black 900</p><div style="font:900 clamp(60px,10vw,110px)/.95 Figtree,sans-serif;letter-spacing:-.04em">Gol de<br>placa</div>
+<div style="font:900 60px/1 Figtree,sans-serif;color:var(--n);margin-top:18px;font-variant-numeric:tabular-nums;letter-spacing:-.02em">2–1 · 67:12</div></div>
+<div class="card"><p class="sm">Texto e interface · 400 a 700</p><div style="font:700 clamp(44px,6vw,64px)/1.05 Figtree,sans-serif;letter-spacing:-.02em">Figtree</div><p class="mut" style="margin-top:12px">Descrições, configurações, tooltips, atributos e corpo de texto em redes. Frases em caixa normal; caixa-alta só em siglas (KCK, MMR, KP).</p>
+<p style="margin-top:12px">Seu atleta evolui jogando. Toda melhoria de atributo vem de partida, objetivo ou marco de Ranked.</p></div>
+</div>
+<div style="margin-top:28px" id="scale"></div>
+</div></section>
+
+<section class="band dark" id="formas"><div class="in">
+<h2>Formas</h2>
+<p class="lead">Tudo é redondo como a bola. Três peças repetíveis montam qualquer tela ou post.</p>
+<div class="grid g3" style="margin-top:30px">
+<div class="card"><svg viewBox="0 0 300 170"><defs><clipPath id="f1"><rect width="300" height="170" rx="18"/></clipPath></defs><g clip-path="url(#f1)"><rect width="300" height="170" fill="#101014"/><circle cx="90" cy="130" r="90" fill="#7c3aed"/><circle cx="220" cy="60" r="34" fill="#bfff00"/><circle cx="262" cy="140" r="14" fill="#fff"/></g></svg><h3 style="margin-top:16px">Círculos</h3><p class="mut">Grandes e cortados pela borda, em roxo; um menor em neon faz o papel da bola. Fundo de key art, posts e telas de carregamento.</p></div>
+<div class="card"><svg viewBox="0 0 300 170"><rect width="300" height="170" rx="18" fill="#101014"/><rect x="24" y="30" width="170" height="48" rx="24" fill="#bfff00"/><text x="109" y="61" text-anchor="middle" font-family="Figtree,sans-serif" font-weight="900" font-size="20" fill="#101014">Jogar agora</text><rect x="24" y="96" width="110" height="40" rx="20" fill="#2a2a33"/><text x="79" y="122" text-anchor="middle" font-family="Figtree,sans-serif" font-weight="800" font-size="16" fill="#fff">Ranked</text><rect x="144" y="96" width="126" height="40" rx="20" fill="#7c3aed"/><text x="207" y="122" text-anchor="middle" font-family="Figtree,sans-serif" font-weight="800" font-size="16" fill="#fff">Diamante II</text></svg><h3 style="margin-top:16px">Pílulas</h3><p class="mut">Botões, chips de divisão, abas e tags. Raio sempre metade da altura. O CTA principal é a única pílula neon da tela.</p></div>
+<div class="card"><svg viewBox="0 0 300 170" id="cardsvg"></svg><h3 style="margin-top:16px">Cartões</h3><p class="mut">Cantos de 22 px, cores chapadas, sem borda nem brilho. Cartão de atleta, de modo, de recompensa.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="hud"><div class="in">
+<h2>HUD de partida</h2>
+<p class="lead">Layout de referência do GOALS: câmera alta de transmissão, placar compacto no canto superior esquerdo, cartões do atleta controlado e do marcador mais próximo nos cantos de baixo, radar no centro. A marca entra nas placas de LED e no neon do cronômetro, do cursor e do Timing.</p>
+<div class="frame" style="margin-top:26px"><svg id="hudsvg" viewBox="0 0 1280 720" role="img" aria-label="Mockup do HUD em partida"></svg></div>
+<p class="sm" style="margin-top:10px">Mockup ilustrativo, com times, nomes e atributos de exemplo.</p>
+<div class="grid g4" style="margin-top:20px">
+<div><h3>Placar</h3><p class="mut">Cronômetro em bloco neon, acréscimo logo abaixo. Times empilhados em duas linhas com escudo, nome e gols. <code>UKicksScoreboardWidget</code></p></div>
+<div><h3>Cartões de atleta</h3><p class="mut">Esquerda: seu atleta (retrato, nome, posição, geral em neon, barra de stamina). Direita, espelhado: o marcador mais próximo, em lilás. Embaixo, os 6 pilares do GDD. Sugestão: <code>UKicksPlayerCardWidget</code></p></div>
+<div><h3>Radar</h3><p class="mut">Mini campo verde translúcido. Casa em branco, visitante em rosa, seu atleta em triângulo neon, bola em ponto neon. <code>UKicksRadarWidget</code></p></div>
+<div><h3>Marcadores e LED</h3><p class="mut">Marcador neon sobre o atleta controlado e branco sobre o próximo da troca (L1/LB). As placas de LED repetem o logotipo.</p></div>
+</div>
+</div></section>
+
+<section class="band dark" id="menu"><div class="in">
+<h2>Menu principal</h2>
+<p class="lead">Fundo carbono, cartões grandes e coloridos, uma ação principal em neon. Moedas KP e KC sempre visíveis, sem chamar atenção.</p>
+<div class="frame" style="margin-top:26px"><svg id="menusvg" viewBox="0 0 1280 720" role="img" aria-label="Mockup do menu principal"></svg></div>
+<p class="sm" style="margin-top:10px">Mockup ilustrativo, com dados de exemplo.</p>
+</div></section>
+
+<section class="band" id="key-art"><div class="in">
+<h2>Key art e loja</h2>
+<p class="lead">Atletas semi-realistas recortados sobre cor sólida e círculos grandes. Enquanto não há renders finais, as silhuetas marcam a composição.</p>
+<div class="grid g2" style="margin-top:26px">
+<div class="frame"><svg id="capsule" viewBox="0 0 920 430" role="img" aria-label="Cápsula da Steam"></svg></div>
+<div class="frame"><svg id="poster" viewBox="0 0 920 430" role="img" aria-label="Banner de temporada"></svg></div>
+</div>
+<p class="sm" style="margin-top:10px">À esquerda, cápsula principal da Steam (920 × 430). À direita, banner de temporada.</p>
+</div></section>
+
+<section class="band soft" id="redes"><div class="in">
+<h2>Redes sociais</h2>
+<p class="lead">Três templates: anúncio (roxo cheio), resultado (carbono com neon) e devlog (branco, limpo, técnico).</p>
+<div class="grid g3" style="margin-top:26px;align-items:start" id="social"></div>
+<p class="sm" style="margin-top:10px">Textos de exemplo. Feed 1080 × 1080 e stories 1080 × 1920.</p>
+</div></section>
+
+<section class="band" id="voz"><div class="in">
+<h2>Voz da marca</h2>
+<p class="lead">Curta, confiante e bem-humorada, como um colega de time bom de bola. Fala de jogo, nunca de oferta.</p>
+<div class="voice" style="margin-top:26px">
+<div class="y"><small>Assim</small>Timing perfeito.</div><div><small>Não assim</small>INCRÍVEL!!! VOCÊ É UMA LENDA!!!</div>
+<div class="y"><small>Assim</small>Seu atleta evolui jogando. Sem atalho pago.</div><div><small>Não assim</small>Desbloqueie seu potencial máximo agora com o Pack Elite!</div>
+<div class="y"><small>Assim</small>Temporada 1 começa sexta. Suba de divisão e leve o uniforme exclusivo.</div><div><small>Não assim</small>Últimas horas! Oferta imperdível acaba em 00:59:59!</div>
+</div>
+<div class="grid g3" style="margin-top:30px">
+<div><h3>Nome</h3><p class="mut">KICKS em caixa-alta no logotipo e para o jogo e "Kicks" nos modos: Kicks Ranked, Kicks Arena, Kicks Clubs.</p></div>
+<div><h3>Idiomas</h3><p class="mut">Tagline fixa em inglês no mundo todo. Interface e redes no idioma do jogador.</p></div>
+<div><h3>Arquivos</h3><p class="mut">SVGs na pasta de arquivos do projeto: logotipo em 3 versões, monograma e ícone de app.</p></div>
+</div>
+</div></section>
+
+<footer class="band dark" style="padding-block:34px"><div class="in row" style="justify-content:space-between"><svg viewBox="0 0 420 100" class="wm" data-m="#fff" data-a="#bfff00" style="width:120px"></svg><span class="sm">Guia de identidade visual v2.0 · dezembro de 2026</span></div></footer>
+<div class="toast" id="toast">SVG copiado</div>
+
+<script>
+{
+const K='M0,0H22V46L58,0H86L22,82V100H0Z',L='M40,73L56,52.5L92,100H64Z',I='M0,0H22V100H0Z',C='M74,0H22L0,22V78L22,100H74V78H32L22,68V32L32,22H74Z',S='M74,0V22H30V39H52L74,61V78L52,100H0V78H44V61H22L0,39V22L22,0Z';
+const g=(x,d,f)=>`<path transform="translate(${x} 0)" d="${d}" fill="${f}"/>`;
+const word=(m,a)=>`<g transform="translate(21.3 0) skewX(-12)">${g(0,K,m)+g(0,L,a)+g(102,I,m)+g(134,C,m)+g(218,K,m)+g(218,L,m)+g(320,S,m)}</g>`;
+const mono=(m,a)=>`<g transform="translate(21.3 0) skewX(-12)">${g(0,K,m)+g(0,L,a)}</g>`;
+const icon=`<rect width="512" height="512" rx="112" fill="#7C3AED"/><g transform="translate(124 140) scale(2.32)">${mono('#FFFFFF','#BFFF00')}</g>`;
+const wmAt=(x,y,w,m='#fff',a='#bfff00')=>`<g transform="translate(${x} ${y}) scale(${w/420})">${word(m,a)}</g>`;
+const F=(x,y,s,t,f='#fff',w=900,ex='')=>`<text x="${x}" y="${y}" fill="${f}" font-family="Figtree,sans-serif" font-weight="${w}" font-size="${s}" letter-spacing="${w>=800?-s*.02:0}" ${ex}>${t}</text>`;
+const mid='text-anchor="middle"';
+document.querySelectorAll('svg.wm').forEach(s=>s.innerHTML=word(s.dataset.m,s.dataset.a));
+document.querySelectorAll('g.wmg').forEach(s=>s.innerHTML=word(s.dataset.m,s.dataset.a));
+document.querySelectorAll('svg.mono').forEach(s=>s.innerHTML=mono(s.dataset.m,s.dataset.a));
+document.querySelectorAll('svg.ico').forEach(s=>s.innerHTML=icon);
+
+const files={
+ wm:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 100"><title>KICKS</title>${word('#101014','#7C3AED')}</svg>`,
+ mono:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 114 100"><title>KICKS</title>${mono('#101014','#7C3AED')}</svg>`,
+ icon:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><title>KICKS</title>${icon}</svg>`};
+const toast=document.getElementById('toast');let tt;
+document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{
+ try{await navigator.clipboard.writeText(files[b.dataset.copy]);toast.textContent='SVG copiado'}catch(e){toast.textContent='Não foi possível copiar aqui'}
+ toast.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>toast.classList.remove('on'),1600)}));
+
+const sw=[['Branco','#FFFFFF','255 255 255','Fundo de marketing, cartões, texto sobre escuro','#101014'],['Preto Carbono','#101014','16 16 20','Texto, logotipo, fundo dos menus e do HUD','#fff'],['Roxo Elétrico','#7C3AED','124 58 237','Cor de marca: formas, cartões, Ranked, anúncios','#fff'],['Verde Neon','#BFFF00','191 255 0','O corte: CTA, Timing perfeito, gol, foco ativo','#101014']];
+document.getElementById('sw').innerHTML=sw.map(([n,h,r,u,t])=>`<div class="sw"><div class="chip" style="background:${h};color:${t};${h=='#FFFFFF'?'border-bottom:1px solid #e6e6ee':''}">${n}</div><div class="meta"><code>${h}</code> <span class="mut">· RGB ${r}</span><div style="margin-top:6px;font-weight:500">${u}</div></div></div>`).join('');
+const neu=[['Roxo profundo','#5B21B6','#fff'],['Lilás','#C4B5FD','#101014'],['Cinza claro','#F3F3F7','#101014'],['Carbono 800','#1C1C23','#fff'],['Carbono 700','#2A2A33','#fff'],['Cinza texto','#5C5C6E','#fff']];
+document.getElementById('neu').innerHTML=neu.map(([n,h,t])=>`<div style="background:${h};color:${t};box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)">${n}<span style="font-weight:500;opacity:.8">${h}</span></div>`).join('');
+const fun=[['Erro','#FF3B5C','#101014'],['Alerta','#FFB020','#101014'],['Visitante (radar)','#FF5C8A','#101014'],['Gramado ref.','#2F7D3A','#fff']];
+document.getElementById('fun').innerHTML=fun.map(([n,h,t])=>`<div style="background:${h};color:${t}">${n}<span style="font-weight:500;opacity:.8">${h}</span></div>`).join('');
+const rk=[['Bronze','#B87333'],['Prata','#C3CAD4'],['Ouro','#F2C230'],['Platina','#4FD8C4'],['Diamante','#5B9BFF'],['Mestre','#E64DFF'],['Kicks Pro','radial-gradient(circle at 70% 30%,#bfff00 0 28%,#7c3aed 29%)']];
+document.getElementById('ranks').innerHTML=rk.map(([n,c])=>`<div class="rk"><i style="background:${c}"></i>${n}</div>`).join('');
+
+const lum=h=>{const v=[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255).map(c=>c<=.03928?c/12.92:((c+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]};
+const cr=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+const pairs=[['Carbono sobre Branco','#101014','#FFFFFF','Texto principal'],['Branco sobre Carbono','#FFFFFF','#101014','Texto em menus e HUD'],['Neon sobre Carbono','#BFFF00','#101014','CTA, Timing, destaques'],['Carbono sobre Neon','#101014','#BFFF00','Texto do botão CTA'],['Branco sobre Roxo','#FFFFFF','#7C3AED','Títulos e cartões roxos'],['Roxo sobre Branco','#7C3AED','#FFFFFF','Links e destaques em texto'],['Neon sobre Branco','#BFFF00','#FFFFFF','Nunca para texto']];
+document.getElementById('ct').innerHTML=pairs.map(([n,f,b,u])=>{const r=cr(f,b);return `<tr><td><span style="display:inline-block;padding:2px 10px;margin-right:8px;background:${b};color:${f};font-weight:900;border-radius:999px;box-shadow:inset 0 0 0 1px #e6e6ee">Aa</span>${n}</td><td><b>${r.toFixed(1)} : 1</b> <span class="mut">${r>=7?'AAA':r>=4.5?'AA':r>=3?'AA grande':'reprovado'}</span></td><td>${u}</td></tr>`}).join('');
+
+const sc=[['Display','Figtree 900 · 96/92','Gol!','96px','900','-.04em'],['Título 1','Figtree 900 · 56/56','Kicks Ranked','56px','900','-.03em'],['Título 2','Figtree 800 · 32/34','Temporada 1','32px','800','-.02em'],['HUD','Barlow Condensed 700–800 · 24, tabular','OKAFOR  MC 81 · 67:12','24px','800','0'],['Corpo','Figtree 400 · 17/26','Defesa 100% manual: o desarme depende do seu tempo de bote.','17px','400','0'],['Legenda','Figtree 700 · 13/18','Pé fraco 4★ · Velocista','13px','700','0']];
+document.getElementById('scale').innerHTML=sc.map(([n,s,t,z,w,l])=>`<div class="spec"><div><b>${n}</b><div class="sm">${s}</div></div><div style="font:${w} ${z}/1.1 ${n=='HUD'?'\'Barlow Condensed\',':''}Figtree,sans-serif;letter-spacing:${l};font-variant-numeric:tabular-nums;overflow-wrap:anywhere">${t}</div></div>`).join('');
+
+const ball=(cx,cy,r,id)=>`<defs><radialGradient id="${id}" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfcbe0"/></radialGradient><clipPath id="${id}c"><circle cx="${cx}" cy="${cy}" r="${r}"/></clipPath></defs><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${id})"/><g clip-path="url(#${id}c)" fill="#101014"><circle cx="${cx+r*.05}" cy="${cy+r*.02}" r="${r*.3}"/><circle cx="${cx+r*.95}" cy="${cy-r*.5}" r="${r*.32}"/><circle cx="${cx-r*.9}" cy="${cy-r*.35}" r="${r*.3}"/><circle cx="${cx-r*.25}" cy="${cy+r*.98}" r="${r*.32}"/><circle cx="${cx+r*.75}" cy="${cy+r*.8}" r="${r*.25}" fill="#7c3aed"/></g>`;
+const athlete=(x,y,s,kit,skin,shorts,flip)=>`<g transform="translate(${x} ${y}) scale(${flip?-s:s} ${s})">
+<path d="M-6 120L-22 200L-10 202L6 128Z" fill="${skin}"/><path d="M8 118L40 186L52 180L24 114Z" fill="${skin}"/>
+<path d="M-24 200h20v8h-26z" fill="#101014"/><path d="M40 182l16-6 4 8-16 6z" fill="#101014"/>
+<path d="M-18 96h44l4 30h-52z" fill="${shorts}"/>
+<path d="M-24 30c8-8 40-8 48 0l6 70h-60z" fill="${kit}"/>
+<path d="M-24 34L-50 76l10 6 22-34z" fill="${kit}"/><path d="M-50 76l10 6-6 14-10-4z" fill="${skin}"/>
+<path d="M24 34l24 30-8 8-22-24z" fill="${kit}"/><path d="M48 64l-8 8 10 10 6-8z" fill="${skin}"/>
+<rect x="-6" y="18" width="12" height="16" rx="5" fill="${skin}"/>
+<circle cx="0" cy="6" r="16" fill="${skin}"/><path d="M-16 4a16 16 0 0 1 32 0c-6-6-24-8-32 0z" fill="#101014"/></g>`;
+
+document.getElementById('cardsvg').innerHTML=`<rect width="300" height="170" rx="18" fill="#101014"/><rect x="24" y="22" width="150" height="126" rx="22" fill="#fff"/><circle cx="99" cy="68" r="30" fill="#7c3aed"/><circle cx="99" cy="62" r="13" fill="#c98e62"/><path d="M78 96a21 18 0 0 1 42 0z" fill="#fff"/>${F(99,130,16,'L. Okafor','#101014',900,mid)}<rect x="186" y="22" width="90" height="126" rx="22" fill="#7c3aed"/>${F(231,84,40,'84','#fff',900,mid)}${F(231,110,14,'Armador','#e4dcfb',700,mid)}`;
+
+document.getElementById('ka-hero').innerHTML=`<defs><clipPath id="hc"><rect width="800" height="680" rx="28"/></clipPath></defs><g clip-path="url(#hc)"><rect width="800" height="680" fill="#7c3aed"/>
+<circle cx="640" cy="120" r="210" fill="#5b21b6"/><circle cx="110" cy="650" r="170" fill="#101014"/>
+<ellipse cx="400" cy="606" rx="300" ry="24" fill="#101014" opacity=".22"/>
+${athlete(300,240,1.75,'#fff','#c98e62','#101014',false)}
+${athlete(560,300,1.45,'#101014','#f0c9a4','#fff',true)}
+<ellipse cx="470" cy="608" rx="36" ry="7" fill="#101014" opacity=".3"/>
+<g class="hop">${ball(470,520,40,'b1')}</g>
+<circle cx="690" cy="566" r="58" fill="#bfff00"/>${F(690,580,38,'90+','#101014',900,mid)}
+${wmAt(40,40,200,'#fff','#bfff00')}</g>`;
+
+{
+ const CF='Barlow Condensed,Figtree,sans-serif';
+ const T=(x,y,z,t,f='#fff',w=700,ex='')=>`<text x="${x}" y="${y}" fill="${f}" font-family="${CF}" font-weight="${w}" font-size="${z}" ${ex}>${t}</text>`;
+ const end='text-anchor="end"';
+ let s=`<defs><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c7333"/><stop offset="1" stop-color="#3c9446"/></linearGradient></defs><rect width="1280" height="720" fill="url(#gr)"/>`;
+ for(let i=0;i<10;i++)s+=`<path d="M${-260+i*190} 720L${60+i*140} 40H${130+i*140}L${-165+i*190} 720Z" fill="#fff" opacity=".04"/>`;
+ s+=`<rect x="0" y="0" width="1280" height="34" fill="#101014"/>`;for(let x=14;x<1280;x+=128)s+=wmAt(x,9,84,'#fff','#bfff00');
+ s+=`<g fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="3"><path d="M0 64H860L1180 720"/><path d="M470 140H900L1100 560H520Z"/><path d="M760 250H950L1030 420H830Z"/><path d="M470 140L520 560"/><path d="M478 216A150 150 0 0 0 512 470"/></g>`;
+ s+=`<g transform="translate(1000 220)"><path d="M0 0l70-20 20 130-70 30z" fill="#fff" opacity=".28"/><path d="M0 0l70-20 20 130-70 30z" fill="none" stroke="#fff" stroke-width="2"/></g>`;
+ const pl=[[420,170,'a'],[330,240,'h'],[570,300,'a'],[620,370,'a'],[560,420,'h'],[700,470,'a'],[760,540,'h'],[480,330,'h'],[230,250,'a'],[900,370,'k']];
+ pl.forEach(([x,y,t])=>{s+=`<ellipse cx="${x}" cy="${y+30}" rx="16" ry="5" fill="#000" opacity=".35"/><rect x="${x-9}" y="${y}" width="18" height="30" rx="8" fill="${t=='h'?'#f4f4f7':t=='k'?'#ffb020':'#1e2a5a'}"/><circle cx="${x}" cy="${y-6}" r="8" fill="#e8c4a0"/>`});
+ const cx=560,cy=420;
+ s+=`<rect x="${cx-7}" y="${cy-40}" width="14" height="18" rx="5" fill="#bfff00"/><rect x="${480-5}" y="${330-36}" width="10" height="13" rx="4" fill="#fff"/>`;
+ s+=`<circle cx="${cx+22}" cy="${cy+28}" r="7" fill="#fff" stroke="#101014" stroke-width="1.5"/>`;
+ s+=`<rect x="${cx-70}" y="${cy+50}" width="140" height="10" rx="5" fill="#101014" opacity=".85"/><rect x="${cx+20}" y="${cy+50}" width="22" height="10" fill="#c4b5fd"/><rect x="${cx+42}" y="${cy+50}" width="10" height="10" fill="#bfff00"/><rect x="${cx+52}" y="${cy+50}" width="18" height="10" rx="5" fill="#c4b5fd"/><rect x="${cx-70}" y="${cy+50}" width="116" height="10" rx="5" fill="#fff"/>`;
+ s+=`<g transform="translate(${cx+40} ${cy-74})"><rect width="110" height="32" rx="16" fill="#bfff00"/>${T(55,23,20,'PERFEITO','#101014',800,mid)}</g>`;
+ s+=`<g transform="translate(24 46)"><rect width="74" height="34" rx="8" fill="#bfff00"/>${T(37,25,24,'67:12','#101014',800,mid)}<rect y="40" width="40" height="24" rx="6" fill="#101014" opacity=".85"/>${T(20,58,16,'+3','#bfff00',800,mid)}
+ <rect x="80" width="230" height="68" rx="10" fill="#101014" opacity=".88"/><path d="M80 34H310" stroke="#2a2a33"/>
+ <circle cx="100" cy="17" r="9" fill="#f4f4f7"/><circle cx="100" cy="17" r="4" fill="#7c3aed"/>${T(118,25,22,'KICKS FC')}${T(296,26,24,'2','#fff',800,end)}
+ <circle cx="100" cy="51" r="9" fill="#1e2a5a"/><circle cx="100" cy="51" r="4" fill="#ff5c8a"/>${T(118,59,22,'REVOLTA')}${T(296,60,24,'1','#fff',800,end)}</g>`;
+ const card=(x,name,pos,ovr,st,acc,skin,mirror)=>{
+  const W=330;let g=`<g transform="translate(${x} 600)">`;
+  const px=mirror?W-56:0, nx=mirror?0:62;
+  g+=`<rect x="${px}" y="0" width="56" height="56" rx="10" fill="${acc==='#bfff00'?'#7c3aed':'#2a2a33'}"/><circle cx="${px+28}" cy="26" r="13" fill="${skin}"/><path d="M${px+8} 56a20 16 0 0 1 40 0z" fill="#fff"/>`;
+  g+=`<rect x="${nx}" y="0" width="${W-62}" height="56" rx="10" fill="#101014" opacity=".88"/><rect x="${nx+10}" y="48" width="${W-82}" height="4" rx="2" fill="#2a2a33"/><rect x="${nx+10}" y="48" width="${(W-82)*st}" height="4" rx="2" fill="${acc}"/>`;
+  g+=mirror?`${T(nx+14,36,18,'⇅','#a9a9ba',700)}${T(nx+44,36,24,ovr,acc,800)}${T(nx+78,36,18,pos,'#a9a9ba',700)}${T(nx+W-76,36,24,name,'#fff',800,end)}`
+           :`${T(nx+14,36,24,name)}${T(nx+W-76,36,18,pos,'#a9a9ba',700,end)}${T(nx+W-104,36,24,ovr,acc,800,end)}${T(nx+W-82,36,18,'⇅','#a9a9ba',700,'text-anchor="start" dx="10"')}`;
+  return g+'</g>'};
+ const stats=(x,v,mirror)=>{const L=['PAC','SHO','PAS','DRI','DEF','PHY'];let g=`<g transform="translate(${x} 664)"><rect width="330" height="30" rx="8" fill="#101014" opacity=".75"/>`;L.forEach((l,i)=>{const bx=10+i*53;g+=T(bx,22,19,v[i],'#fff',800)+T(bx+22,22,14,l,'#a9a9ba',600)});return g+'</g>'};
+ s+=card(36,'OKAFOR','MC','81',.72,'#bfff00','#c98e62',false)+stats(36,[67,85,83,70,79,76]);
+ s+=card(914,'MISTRAL','ZAG','66',.9,'#c4b5fd','#f0c9a4',true)+stats(914,[54,58,47,52,78,72]);
+ s+=`<g transform="translate(540 590)"><rect width="200" height="112" rx="12" fill="#1d4f24" opacity=".85"/><g fill="none" stroke="#fff" stroke-opacity=".45"><rect x="10" y="8" width="180" height="96" rx="4"/><path d="M100 8V104"/><circle cx="100" cy="56" r="14"/><rect x="10" y="34" width="18" height="44"/><rect x="172" y="34" width="18" height="44"/></g>`;
+ [[120,40,'h'],[110,70,'h'],[140,30,'h'],[150,64,'h'],[85,56,'h'],[158,48,'a'],[132,52,'a'],[146,80,'a'],[124,22,'a'],[180,56,'a']].forEach(([x,y,t])=>s+=`<circle cx="${x}" cy="${y}" r="4.5" fill="${t=='h'?'#fff':'#ff5c8a'}"/>`);
+ s+=`<path d="M150 64l6-11 5 11z" fill="#bfff00"/><circle cx="166" cy="50" r="3" fill="#bfff00"/></g>`;
+ document.getElementById('hudsvg').innerHTML=s;
+}
+
+{
+ let s=`<rect width="1280" height="720" fill="#101014"/>`+wmAt(56,46,150);
+ s+=`<g transform="translate(830 44)"><rect width="170" height="42" rx="21" fill="#1c1c23"/><circle cx="21" cy="21" r="13" fill="#bfff00"/>${F(21,25,11,'KP','#101014',900,mid)}${F(44,28,19,'12.480','#fff',800)}</g><g transform="translate(1012 44)"><rect width="130" height="42" rx="21" fill="#1c1c23"/><circle cx="21" cy="21" r="13" fill="#7c3aed"/>${F(21,25,11,'KC','#fff',900,mid)}${F(44,28,19,'350','#fff',800)}</g><circle cx="1196" cy="65" r="22" fill="#c4b5fd"/>`;
+ let tx=300;['Jogar','Atletas','Passe','Loja','Clube'].forEach((t,i)=>{const w=t.length*10+32;s+=`<rect x="${tx}" y="46" width="${w}" height="40" rx="20" fill="${i==0?'#fff':'none'}"/>${F(tx+w/2,72,18,t,i==0?'#101014':'#a9a9ba',800,mid)}`;tx+=w+8});
+ s+=`<defs><clipPath id="rc"><rect width="560" height="440" rx="32"/></clipPath></defs><g transform="translate(56 124)"><g clip-path="url(#rc)"><rect width="560" height="440" fill="#7c3aed"/><circle cx="470" cy="140" r="180" fill="#5b21b6"/>${athlete(480,96,1.5,'#fff','#c98e62','#101014',true)}</g>${F(36,70,18,'Kicks Ranked','#e4dcfb',800)}${F(34,140,60,'Diamante II')}${F(36,180,20,'2.047 MMR · Temporada 1','#e4dcfb',600)}<rect x="36" y="210" width="280" height="12" rx="6" fill="#5b21b6"/><rect x="36" y="210" width="182" height="12" rx="6" fill="#5b9bff"/>${F(36,250,15,'153 MMR para Diamante I','#e4dcfb',600)}<rect x="36" y="350" width="240" height="60" rx="30" fill="#bfff00"/>${F(156,388,24,'Jogar Ranked','#101014',900,mid)}</g>`;
+ [['Kicks Arena','Treino de Timing','#fff','#101014'],['Partidas privadas','Lobbies e torneios','#1c1c23','#fff'],['Kicks Ultimate','Seu elenco','#1c1c23','#fff']].forEach(([t,d,bg,fg],i)=>{const y=124+i*152;s+=`<g transform="translate(640 ${y})"><rect width="290" height="136" rx="28" fill="${bg}"/>${F(26,58,26,t,fg)}${F(26,88,16,d,fg=='#fff'?'#a9a9ba':'#5c5c6e',600)}<circle cx="248" cy="96" r="20" fill="${i==0?'#7c3aed':'#2a2a33'}"/>${F(248,102,18,'→','#fff',900,mid)}</g>`});
+ s+=`<g transform="translate(954 124)"><rect width="270" height="440" rx="28" fill="#1c1c23"/>${F(26,52,16,'Passe de Temporada','#a9a9ba',700)}${F(26,98,40,'Nível 23')}${F(26,126,16,'de 50','#a9a9ba',600)}${Array.from({length:10},(_,i)=>`<circle cx="${40+i*22}" cy="160" r="8" fill="${i<4?'#bfff00':i==4?'#c4b5fd':'#2a2a33'}"/>`).join('')}<rect x="26" y="196" width="218" height="214" rx="22" fill="#2a2a33"/><circle cx="135" cy="290" r="62" fill="#7c3aed"/>${ball(135,290,34,'bm')}${F(135,392,15,'Próxima: bola Nebula','#fff',700,mid)}</g>`;
+ s+=F(56,660,16,'Ⓐ Selecionar    Ⓑ Voltar    ☰ Perfil','#a9a9ba',600);
+ document.getElementById('menusvg').innerHTML=s;
+}
+
+document.getElementById('capsule').innerHTML=`<rect width="920" height="430" fill="#7c3aed"/><circle cx="700" cy="215" r="250" fill="#5b21b6"/><circle cx="890" cy="430" r="90" fill="#101014"/>${athlete(640,70,1.3,'#fff','#c98e62','#101014',true)}${athlete(800,110,1.05,'#101014','#f0c9a4','#fff',false)}${ball(735,335,24,'b3')}${wmAt(48,96,330)}${F(52,280,34,'Your Skills. Your Game.','#bfff00')}<rect x="52" y="308" width="270" height="44" rx="22" fill="#fff"/>${F(187,337,17,'Free-to-play · Zero Pay-to-Win','#101014',800,mid)}`;
+document.getElementById('poster').innerHTML=`<rect width="920" height="430" fill="#101014"/><circle cx="760" cy="215" r="230" fill="#7c3aed"/><circle cx="590" cy="74" r="44" fill="#bfff00"/>${athlete(740,72,1.3,'#bfff00','#a8714a','#101014',true)}${F(52,110,22,'Kicks Ranked','#c4b5fd',800)}${F(48,206,100,'Temporada 1')}${F(52,258,22,'Do Bronze ao Kicks Pro. Só habilidade decide.','#fff',500)}<rect x="52" y="296" width="200" height="56" rx="28" fill="#bfff00"/>${F(152,332,22,'Jogar agora','#101014',900,mid)}`;
+
+{
+ const p1=`<svg viewBox="0 0 540 540"><rect width="540" height="540" fill="#7c3aed"/><circle cx="480" cy="70" r="150" fill="#5b21b6"/><circle cx="470" cy="80" r="40" fill="#bfff00"/><g transform="translate(40 40) scale(.55)">${mono('#fff','#bfff00')}</g>${F(38,300,96,'Defesa')}${F(38,380,72,'100% manual','#bfff00')}${F(40,440,22,'Nenhum desarme automático.','#fff',500)}${F(40,470,22,'Só o seu tempo de bote.','#fff',500)}${F(40,512,15,'Pilares do KICKS · 2/5','#e4dcfb',700)}</svg>`;
+ const p2=`<svg viewBox="0 0 540 960"><rect width="540" height="960" fill="#101014"/><circle cx="440" cy="730" r="240" fill="#7c3aed"/>${wmAt(40,56,170)}<rect x="40" y="250" width="230" height="40" rx="20" fill="#1c1c23"/>${F(155,276,17,'Copa Semanal · Final','#fff',700,mid)}${F(36,420,140,'3–2')}${F(40,480,34,'Nebula x Vortex','#fff',800)}<rect x="40" y="508" width="330" height="44" rx="22" fill="#bfff00"/>${F(205,537,19,'Gol com Timing perfeito, 9:58','#101014',800,mid)}${athlete(420,570,1.25,'#fff','#c98e62','#101014',true)}${ball(310,838,34,'b4')}<rect x="40" y="866" width="220" height="56" rx="28" fill="#fff"/>${F(150,902,20,'Ver o replay','#101014',900,mid)}</svg>`;
+ let grid='';for(let x=0;x<=540;x+=30)grid+=`<path d="M${x} 0V540M0 ${x}H540"/>`;
+ const p3=`<svg viewBox="0 0 540 540"><rect width="540" height="540" fill="#fff"/><g stroke="#101014" stroke-opacity=".06">${grid}</g><path d="M60 430C170 420 270 300 380 185" fill="none" stroke="#7c3aed" stroke-width="5" stroke-dasharray="1 14" stroke-linecap="round"/>${ball(410,160,46,'b5')}<rect x="40" y="40" width="120" height="36" rx="18" fill="#7c3aed"/>${F(100,64,15,'Devlog #2','#fff',800,mid)}${F(38,150,50,'A bola não','#101014')}${F(38,204,50,'gruda no pé.','#101014')}${F(40,492,15,'v0.2 · AKicksBall · efeito Magnus','#5c5c6e',700)}<g transform="translate(440 456) scale(.45)">${mono('#101014','#7c3aed')}</g></svg>`;
+ document.getElementById('social').innerHTML=[[p1,'Anúncio · feed'],[p2,'Resultado · story'],[p3,'Devlog · feed']].map(([s,c])=>`<div><div class="frame">${s}</div><p class="sm" style="margin-top:8px">${c}</p></div>`).join('');
+}
+}
+</script>
+</body>
+</html>

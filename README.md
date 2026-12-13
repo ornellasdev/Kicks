@@ -20,6 +20,7 @@
 ## Documentação Oficial
 
 - **Game Design Document (GDD v1.1):** [`Docs/README.md`](./Docs/README.md)
+- **Brand Guide v2.0 (Identidade Visual & Mockups HTML):** [`Docs/Brand/kicks-brand-guide.html`](./Docs/Brand/kicks-brand-guide.html)
 - **Technical Design Document (TDD UE5 C++):** [`Docs/TDD/README.md`](./Docs/TDD/README.md)
 - **Plano de Implementação da v0.1:** [`Docs/TDD/04-plano-implementacao-v01.md`](./Docs/TDD/04-plano-implementacao-v01.md)
 
@@ -56,4 +57,5 @@
 - [x] **v1.0 (Base C++ — Early Access & Ferramentas Esports)** — `AKicksCameraRig` (`CompetitiveWide`, `Broadcast` com zoom dinâmico, `ProThirdPerson`), `AKicksSpectatorController`, Replay data-driven `UKicksReplaySubsystem` (30 Hz ring buffer + interpolação slow-motion), estatísticas ao vivo (`FKicksMatchLiveStats`) e reporte automático `FullTime -> PlayFab`
 - [x] **v1.1 (Base C++ & Backend — Kicks Arena)** — Renomeação do treino para `Kicks Training`, modo semanal **Kicks Arena** (Sex→Seg, tentativa única, ligas `Bronze [20: 2/2/2] → Prata [18: 3/2/2] → Ouro [16: 4/3/2] → Elite [14: 5/3/2] → PRO ARENA [2 derrotas / Top 500]`), desempate por **Gol de Ouro** (`AKicksGameMode`/`AKicksGameState`), `UKicksArenaSystem`, Migration `002` Supabase e Azure Function `ReportArenaMatchResult`
 - [x] **v1.2 (Base C++ — Kicks Training)** — Modo livre `1v1` contra goleiro e 4 desafios (`TimingFinishing`, `SetPieceFreeKick`, `SetPiecePenalty`, `DribbleCircuit`) com `AKicksTrainingGameMode`, `UKicksTrainingChallengeComponent` (alvos nos ângulos, streak e recorde pessoal), `UKicksTrainingHUDWidget` e `ResetFullStamina()`
+- [x] **v1.3 (Base C++ — Brand Guide v2.0, Pausa/Substituições, UI Base e Testes)** — `Docs/Brand/kicks-brand-guide.html`, `UKicksBrandTheme`, sistema de 3 pausas e 5 substituições com banco procedural (`AKicksTeamManager`/`AKicksGameMode`/`AKicksGameState`), widgets `UKicksPlayerCardWidget`, `UKicksMainMenuWidget`, `UKicksArenaHubWidget`, `UKicksPauseMenuWidget` e suíte de Automation Tests UE5 (`KicksCoreAutomationTests.cpp`)
 - [ ] **v2.0** — **Kicks Clubs** (`AKicksProPlayerController`, partidas 11v11 com até 22 jogadores humanos e controle individual de atleta)

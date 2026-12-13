@@ -37,6 +37,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Tactics")
 	void TriggerQuickTactic(EKicksQuickTacticToggle Toggle);
 
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Match|Pause")
+	void RequestPauseMatch();
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Match|Pause")
+	void RequestResumeMatch();
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Match|Substitution")
+	void RequestSubstitution(int32 OutSlotIndex, int32 BenchIndex);
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -166,6 +175,15 @@ protected:
 
 	UFUNCTION(Server, Reliable)
 	void Server_ToggleQuickTactic(EKicksQuickTacticToggle Toggle);
+
+	UFUNCTION(Server, Reliable)
+	void Server_RequestPauseMatch();
+
+	UFUNCTION(Server, Reliable)
+	void Server_RequestResumeMatch();
+
+	UFUNCTION(Server, Reliable)
+	void Server_RequestSubstitution(int32 OutSlotIndex, int32 BenchIndex);
 
 private:
 	void HandleMove(const FInputActionValue& Value);

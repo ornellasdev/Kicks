@@ -93,6 +93,46 @@ public:
 		return (Stats.BallControl + Stats.CloseDribbling + Stats.Balance) / 3;
 	}
 
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes|Pillars")
+	int32 GetPaceOverall() const
+	{
+		return (Stats.Acceleration + Stats.SprintSpeed + Stats.RunningAgility) / 3;
+	}
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes|Pillars")
+	int32 GetShootingOverall() const
+	{
+		return (Stats.Finishing + Stats.ShotPower + Stats.ComposureLongShots) / 3;
+	}
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes|Pillars")
+	int32 GetPassingOverall() const
+	{
+		return (Stats.ShortPassing + Stats.LongPassing + Stats.VisionCurve) / 3;
+	}
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes|Pillars")
+	int32 GetDefendingOverall() const
+	{
+		return (Stats.StandingTackle + Stats.SlidingTackle + Stats.Interceptions) / 3;
+	}
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes|Pillars")
+	int32 GetPhysicalOverall() const
+	{
+		return (Stats.Stamina + Stats.Strength + Stats.JumpingAerial) / 3;
+	}
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes|Pillars")
+	int32 GetOverallRating(bool bIsGoalkeeper = false) const
+	{
+		if (bIsGoalkeeper)
+		{
+			return (Stats.GKReflexes + Stats.GKPositioning + Stats.GKDivingReach + Stats.GKHandling + Stats.GKRushSpeed + Stats.GKKicking) / 6;
+		}
+		return (GetPaceOverall() + GetShootingOverall() + GetPassingOverall() + GetDribblingOverall() + GetDefendingOverall() + GetPhysicalOverall()) / 6;
+	}
+
 	UFUNCTION(BlueprintPure, Category = "Kicks|Attributes")
 	float GetWeakFootMultiplier() const
 	{

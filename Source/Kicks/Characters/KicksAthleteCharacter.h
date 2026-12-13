@@ -145,6 +145,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete|Discipline")
 	bool IsSentOff() const { return bIsSentOff; }
 
+	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
+	const FString& GetAthleteDisplayName() const { return AthleteDisplayName; }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
+	EKicksFieldRole GetPrimaryRole() const { return PrimaryRole; }
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete")
+	void ApplyProceduralProfile(const FKicksProceduralAthleteRecord& Profile);
+
 protected:
 	UPROPERTY(EditAnywhere, Replicated, BlueprintReadOnly, Category = "Kicks|Athlete")
 	EKicksTeamSide TeamSide = EKicksTeamSide::Home;
@@ -160,6 +169,12 @@ protected:
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Athlete|Discipline")
 	bool bIsSentOff = false;
+
+	UPROPERTY(EditAnywhere, Replicated, BlueprintReadOnly, Category = "Kicks|Athlete")
+	FString AthleteDisplayName = TEXT("Kicks Athlete");
+
+	UPROPERTY(EditAnywhere, Replicated, BlueprintReadOnly, Category = "Kicks|Athlete")
+	EKicksFieldRole PrimaryRole = EKicksFieldRole::CM;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Kicks|Components")
 	TObjectPtr<UKicksAttributeComponent> AttributeComponent;

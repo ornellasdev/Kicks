@@ -16,6 +16,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnKicksMatchClockUpdated, float,
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnKicksMatchPhaseChanged, EKicksMatchPhase, NewPhase);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnKicksMatchBallChanged, AKicksBall*, NewBall);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnKicksLiveStatsUpdated, const FKicksMatchLiveStats&, LiveStats);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnKicksMatchPauseStateChanged, const FKicksMatchPauseState&, NewPauseState);
 
 UCLASS()
 class KICKS_API AKicksGameState : public AGameStateBase
@@ -104,6 +105,12 @@ public:
 
 	void AccumulatePossessionSample(EKicksTeamSide ControllingTeam, float DeltaTime);
 
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Match|Pause")
+	void SetPauseState(const FKicksMatchPauseState& NewPauseState);
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Match|Pause")
+	const FKicksMatchPauseState& GetPauseState() const { return PauseState; }
+
 	UPROPERTY(BlueprintAssignable, Category = "Kicks|Match")
 	FOnKicksScoreChanged OnScoreChanged;
 
@@ -121,6 +128,9 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Kicks|Match|Stats")
 	FOnKicksLiveStatsUpdated OnLiveStatsUpdated;
+
+	UPROPERTY(BlueprintAssignable, Category = "Kicks|Match|Pause")
+	FOnKicksMatchPauseStateChanged OnMatchPauseStateChanged;
 
 protected:
 	UPROPERTY(ReplicatedUsing = OnRep_MatchBall, BlueprintReadOnly, Category = "Kicks|Match")
@@ -159,6 +169,9 @@ protected:
 	UPROPERTY(ReplicatedUsing = OnRep_LiveStats, BlueprintReadOnly, Category = "Kicks|Match|Stats")
 	FKicksMatchLiveStats LiveStats;
 
+	UPROPERTY(ReplicatedUsing = OnRep_PauseState, BlueprintReadOnly, Category = "Kicks|Match|Pause")
+	FKicksMatchPauseState PauseState;
+
 	UFUNCTION()
 	void OnRep_Score();
 
@@ -170,6 +183,9 @@ protected:
 
 	UFUNCTION()
 	void OnRep_LiveStats();
+
+	UFUNCTION()
+	void OnRep_PauseState();
 
 private:
 	float HomePossessionAccumSec = 0.0f;

@@ -2,6 +2,7 @@
 #include "Ball/KicksBall.h"
 #include "Ball/KicksBallControlComponent.h"
 #include "Characters/KicksAthleteCharacter.h"
+#include "Characters/KicksAthleteGenerator.h"
 #include "Components/SphereComponent.h"
 #include "Controllers/KicksTeamPlayerController.h"
 #include "Core/KicksGameInstance.h"
@@ -180,7 +181,58 @@ void AKicksGameMode::Tick(float DeltaTime)
 	}
 
 	AKicksGameState* KicksGS = GetGameState<AKicksGameState>();
-	if (!KicksGS || KicksGS->GetMatchPhase() != EKicksMatchPhase::Playing)
+	if (!KicksGS)
+	{
+		return;
+	}
+
+	FKicksMatchPauseState PauseState = KicksGS->GetPauseState();
+	if (PauseState.bIsPaused)
+	{
+		PauseState.RemainingSeconds = FMath::Max(0.0f, PauseState.RemainingSeconds - DeltaTime);
+		PauseSyncAccumulator += DeltaTime;
+
+		if (PauseState.RemainingSeconds <= 0.0f)
+		{
+			ResumeFromMatchPause(nullptr);
+			return;
+		}
+
+		if (PauseSyncAccumulator >= 0.5f)
+		{
+			PauseSyncAccumulator = 0.0f;
+			KicksGS->SetPauseState(PauseState);
+		}
+		return;
+	}
+
+	const EKicksMatchPhase CurrentPhase = KicksGS->GetMatchPhase();
+	const bool bIsStoppagePhase = (CurrentPhase == EKicksMatchPhase::SetPiece
+		|| CurrentPhase == EKicksMatchPhase::GoalScored
+		|| CurrentPhase == EKicksMatchPhase::HalfTime);
+
+	if (bIsStoppagePhase)
+	{
+		ApplyPendingSubstitutionsForBothTeams(KicksGS);
+
+		if (PauseState.bPauseQueuedForNextStoppage)
+		{
+			if (AKicksPlayerState* QueuePS = FindPlayerStateForTeam(KicksGS, PauseState.RequestedByTeam))
+			{
+				if (QueuePS->ConsumePause())
+				{
+					ActivateMatchPause(KicksGS, PauseState.RequestedByTeam, QueuePS);
+					return;
+				}
+			}
+
+			PauseState.bPauseQueuedForNextStoppage = false;
+			PauseState.RequestedByTeam = EKicksTeamSide::None;
+			KicksGS->SetPauseState(PauseState);
+		}
+	}
+
+	if (CurrentPhase != EKicksMatchPhase::Playing)
 	{
 		return;
 	}
@@ -440,6 +492,41 @@ void AKicksGameMode::SetupTeamManagersAndRoster(AKicksGameState* KicksGS)
 		FillTeamRosterToLimit(HomeManager, EKicksTeamSide::Home);
 		FillTeamRosterToLimit(AwayManager, EKicksTeamSide::Away);
 	}
+
+	auto SetupProfilesAndBench = [](AKicksTeamManager* Manager, int32 SeedOffset)
+	{
+		if (!Manager)
+		{
+			return;
+		}
+
+		Manager->InitializeDefaultBench(SeedOffset);
+		const TArray<FKicksFormationSlot> Slots = AKicksTeamManager::GetFormationSlots(Manager->GetActivePlanConfig().Formation);
+
+		for (AKicksAthleteCharacter* Athlete : Manager->GetRoster())
+		{
+			if (!Athlete)
+			{
+				continue;
+			}
+
+			if (Athlete->GetAthleteDisplayName() == TEXT("Kicks Athlete"))
+			{
+				const int32 SlotIdx = Athlete->GetFormationSlotIndex();
+				const EKicksFieldRole Role = Athlete->IsGoalkeeper()
+					? EKicksFieldRole::GK
+					: (Slots.IsValidIndex(FMath::Clamp(SlotIdx - 1, 0, Slots.Num() - 1))
+						? Slots[FMath::Clamp(SlotIdx - 1, 0, Slots.Num() - 1)].Role
+						: EKicksFieldRole::CM);
+
+				const FKicksProceduralAthleteRecord Profile = UKicksAthleteGenerator::GenerateLocalPreviewAthlete(Role, SeedOffset + 50 + SlotIdx);
+				Athlete->ApplyProceduralProfile(Profile);
+			}
+		}
+	};
+
+	SetupProfilesAndBench(HomeManager, 100);
+	SetupProfilesAndBench(AwayManager, 200);
 }
 
 void AKicksGameMode::FillTeamRosterToLimit(AKicksTeamManager* Manager, EKicksTeamSide Side)
@@ -663,5 +750,190 @@ void AKicksGameMode::ReportFinalMatchResultToPlayFab(const AKicksGameState* Kick
 				}
 			}
 		}
+	}
+}
+
+bool AKicksGameMode::RequestMatchPause(AKicksTeamPlayerController* RequestingPC)
+{
+	if (!HasAuthority() || !RequestingPC)
+	{
+		return false;
+	}
+
+	AKicksGameState* KicksGS = GetGameState<AKicksGameState>();
+	AKicksPlayerState* KicksPS = RequestingPC->GetPlayerState<AKicksPlayerState>();
+	if (!KicksGS || !KicksPS)
+	{
+		return false;
+	}
+
+	const EKicksTeamSide TeamSide = KicksPS->GetAssignedTeamSide();
+	if (TeamSide == EKicksTeamSide::None || KicksPS->GetPausesRemaining() <= 0)
+	{
+		return false;
+	}
+
+	FKicksMatchPauseState PauseState = KicksGS->GetPauseState();
+	if (PauseState.bIsPaused || PauseState.bPauseQueuedForNextStoppage)
+	{
+		return false;
+	}
+
+	const EKicksMatchPhase Phase = KicksGS->GetMatchPhase();
+	const bool bIsImmediateStoppage = (Phase == EKicksMatchPhase::SetPiece
+		|| Phase == EKicksMatchPhase::GoalScored
+		|| Phase == EKicksMatchPhase::HalfTime
+		|| Phase == EKicksMatchPhase::GoldenGoalPause);
+
+	if (bIsImmediateStoppage)
+	{
+		if (!KicksPS->ConsumePause())
+		{
+			return false;
+		}
+		ActivateMatchPause(KicksGS, TeamSide, KicksPS);
+		return true;
+	}
+
+	PauseState.RequestedByTeam = TeamSide;
+	PauseState.bPauseQueuedForNextStoppage = true;
+	KicksGS->SetPauseState(PauseState);
+	return true;
+}
+
+void AKicksGameMode::ResumeFromMatchPause(AKicksTeamPlayerController* RequestingPC)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	AKicksGameState* KicksGS = GetGameState<AKicksGameState>();
+	if (!KicksGS)
+	{
+		return;
+	}
+
+	FKicksMatchPauseState PauseState = KicksGS->GetPauseState();
+	if (!PauseState.bIsPaused)
+	{
+		return;
+	}
+
+	if (RequestingPC)
+	{
+		const AKicksPlayerState* KicksPS = RequestingPC->GetPlayerState<AKicksPlayerState>();
+		if (!KicksPS || KicksPS->GetAssignedTeamSide() != PauseState.RequestedByTeam)
+		{
+			return;
+		}
+	}
+
+	ApplyPendingSubstitutionsForBothTeams(KicksGS);
+
+	PauseState.bIsPaused = false;
+	PauseState.RequestedByTeam = EKicksTeamSide::None;
+	PauseState.RemainingSeconds = 0.0f;
+	PauseState.bPauseQueuedForNextStoppage = false;
+	PauseSyncAccumulator = 0.0f;
+	KicksGS->SetPauseState(PauseState);
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().UnPauseTimer(HalfTimeTimerHandle);
+		World->GetTimerManager().UnPauseTimer(GoalResetTimerHandle);
+		World->GetTimerManager().UnPauseTimer(GoldenGoalTimerHandle);
+	}
+
+	KicksGS->SetMatchPhase(PhaseBeforePause);
+}
+
+bool AKicksGameMode::RequestQueueSubstitution(AKicksTeamPlayerController* RequestingPC, int32 OutSlotIndex, int32 BenchIndex)
+{
+	if (!HasAuthority() || !RequestingPC)
+	{
+		return false;
+	}
+
+	AKicksGameState* KicksGS = GetGameState<AKicksGameState>();
+	AKicksPlayerState* KicksPS = RequestingPC->GetPlayerState<AKicksPlayerState>();
+	if (!KicksGS || !KicksPS || KicksPS->GetSubstitutionsRemaining() <= 0)
+	{
+		return false;
+	}
+
+	AKicksTeamManager* TeamManager = KicksGS->GetTeamManager(KicksPS->GetAssignedTeamSide());
+	if (!TeamManager || !TeamManager->QueueSubstitution(OutSlotIndex, BenchIndex))
+	{
+		return false;
+	}
+
+	if (KicksGS->GetPauseState().bIsPaused || KicksGS->GetMatchPhase() == EKicksMatchPhase::HalfTime)
+	{
+		TeamManager->ApplyQueuedSubstitutions(KicksPS);
+	}
+
+	return true;
+}
+
+AKicksPlayerState* AKicksGameMode::FindPlayerStateForTeam(const AKicksGameState* KicksGS, EKicksTeamSide TeamSide) const
+{
+	if (!KicksGS || TeamSide == EKicksTeamSide::None)
+	{
+		return nullptr;
+	}
+
+	for (APlayerState* PS : KicksGS->PlayerArray)
+	{
+		if (AKicksPlayerState* KicksPS = Cast<AKicksPlayerState>(PS))
+		{
+			if (KicksPS->GetAssignedTeamSide() == TeamSide)
+			{
+				return KicksPS;
+			}
+		}
+	}
+	return nullptr;
+}
+
+void AKicksGameMode::ActivateMatchPause(AKicksGameState* KicksGS, EKicksTeamSide RequestingTeam, AKicksPlayerState* RequestingPS)
+{
+	if (!KicksGS)
+	{
+		return;
+	}
+
+	PhaseBeforePause = KicksGS->GetMatchPhase();
+	PauseSyncAccumulator = 0.0f;
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().PauseTimer(HalfTimeTimerHandle);
+		World->GetTimerManager().PauseTimer(GoalResetTimerHandle);
+		World->GetTimerManager().PauseTimer(GoldenGoalTimerHandle);
+	}
+
+	FKicksMatchPauseState PauseState;
+	PauseState.bIsPaused = true;
+	PauseState.RequestedByTeam = RequestingTeam;
+	PauseState.RemainingSeconds = PauseMaxDurationSeconds;
+	PauseState.bPauseQueuedForNextStoppage = false;
+	KicksGS->SetPauseState(PauseState);
+}
+
+void AKicksGameMode::ApplyPendingSubstitutionsForBothTeams(AKicksGameState* KicksGS)
+{
+	if (!KicksGS)
+	{
+		return;
+	}
+
+	if (AKicksTeamManager* HomeManager = KicksGS->GetTeamManager(EKicksTeamSide::Home))
+	{
+		HomeManager->ApplyQueuedSubstitutions(FindPlayerStateForTeam(KicksGS, EKicksTeamSide::Home));
+	}
+	if (AKicksTeamManager* AwayManager = KicksGS->GetTeamManager(EKicksTeamSide::Away))
+	{
+		AwayManager->ApplyQueuedSubstitutions(FindPlayerStateForTeam(KicksGS, EKicksTeamSide::Away));
 	}
 }

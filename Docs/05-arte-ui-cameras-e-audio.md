@@ -2,18 +2,23 @@
 
 ## 1. Identidade Visual e Paleta de Cores
 
+> **Brand Guide Interativo Oficial (v2.0):** [`Docs/Brand/kicks-brand-guide.html`](./Brand/kicks-brand-guide.html)  
+> **Implementação C++ (`UMG` / `Slate`):** `UKicksBrandTheme` (`Source/Kicks/UI/KicksBrandTheme.h`)
+
 Estilo **semi-realista estilizado** (inspiração em GOALS), equilibrando personalidade esportiva moderna com máxima clareza competitiva e performance estável em PC e consoles.
 
-### Paleta Oficial da Marca e UI
+### Paleta Oficial da Marca e UI (Brand Guide v2.0)
 
 | Cor | Hexadecimal | Uso Principal |
 | :--- | :---: | :--- |
-| **Roxo Elétrico** | `#7C3AED` | Cor primária de marca, destaques de menus, identidade competitiva e Kicks Pro |
-| **Verde Neon** | `#BFFF00` | Ações principais (CTA), feedback de Timing perfeito, destaques ativos |
-| **Preto Carbono** | `#101014` | Fundos de interface, painéis de HUD e contraste elevado |
-| **Branco** | `#FFFFFF` | Tipografia principal, ícones de leitura rápida e elementos neutros |
+| **Roxo Elétrico** | `#7C3AED` | Cor primária de marca, formas grandes, destaques de menus e Kicks Pro |
+| **Verde Neon** | `#BFFF00` | O corte: ações principais (CTA), feedback de Timing perfeito, cronômetro e atleta ativo |
+| **Preto Carbono** | `#101014` | Fundos de interface (`#1C1C23` / `#2A2A33` em cartões), painéis de HUD e contraste elevado |
+| **Branco** | `#FFFFFF` | Tipografia principal, fundo editorial/redes, ícones e equipe da casa no radar |
+| **Lilás / Rosa (Apoio & Radar)** | `#C4B5FD` / `#FF5C8A` | Cartão do marcador adversário (`#C4B5FD`) e pontos do visitante no radar (`#FF5C8A`) |
 
-- **Logo:** Tipografia inclinada e agressiva com a letra **K** personalizada transmitindo velocidade, corte e movimento.
+- **Tipografia Oficial (OFL):** **Figtree** (marca, menus e redes) e **Barlow Condensed** (HUD em partida com dígitos tabulares).
+- **Logo:** Tipografia inclinada (`12°`) com chanfros a `45°` e a perna do **K** cortada em destaque (o gesto do drible).
 - **Equilíbrio UI vs. Campo:** A identidade neon/elétrica domina menus, marca, placares e feedbacks de UI, enquanto **gramados, iluminação e estádios** mantêm visual limpo, natural e de alto contraste para que bola, linhas e jogadores sejam lidos instantaneamente a 60+ FPS.
 
 ---

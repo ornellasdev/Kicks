@@ -26,6 +26,7 @@ void AKicksGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AKicksGameState, HalfDurationSeconds);
 	DOREPLIFETIME(AKicksGameState, AddedStoppageSeconds);
 	DOREPLIFETIME(AKicksGameState, LiveStats);
+	DOREPLIFETIME(AKicksGameState, PauseState);
 }
 
 void AKicksGameState::SetMatchPhase(EKicksMatchPhase NewPhase)
@@ -300,4 +301,20 @@ void AKicksGameState::AccumulatePossessionSample(EKicksTeamSide ControllingTeam,
 void AKicksGameState::OnRep_LiveStats()
 {
 	OnLiveStatsUpdated.Broadcast(LiveStats);
+}
+
+void AKicksGameState::SetPauseState(const FKicksMatchPauseState& NewPauseState)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	PauseState = NewPauseState;
+	OnMatchPauseStateChanged.Broadcast(PauseState);
+}
+
+void AKicksGameState::OnRep_PauseState()
+{
+	OnMatchPauseStateChanged.Broadcast(PauseState);
 }

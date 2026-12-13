@@ -7,9 +7,11 @@
 
 class AKicksAthleteCharacter;
 class AKicksBall;
+class AKicksPlayerState;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnKicksTacticPlanChanged, EKicksTeamSide, TeamSide, EKicksTacticPlan, NewPlan);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnKicksQuickTacticChanged, EKicksTeamSide, TeamSide, EKicksQuickTacticToggle, Toggle, bool, bIsEnabled);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnKicksSubstitutionExecuted, EKicksTeamSide, TeamSide, int32, FormationSlotIndex, const FString&, IncomingAthleteName);
 
 /**
  * Gerenciador Tático por equipe (11v11):
@@ -79,11 +81,29 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Kicks|Tactics")
 	static TArray<FKicksFormationSlot> GetFormationSlots(EKicksFormationType Formation);
 
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Tactics|Substitution")
+	void InitializeDefaultBench(int32 SeedOffset);
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Tactics|Substitution")
+	bool QueueSubstitution(int32 OutFormationSlotIndex, int32 BenchIndex);
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Tactics|Substitution")
+	int32 ApplyQueuedSubstitutions(AKicksPlayerState* TeamPlayerState);
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Tactics|Substitution")
+	const TArray<FKicksProceduralAthleteRecord>& GetBenchRoster() const { return BenchRoster; }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Tactics|Substitution")
+	const TArray<FKicksPendingSubstitution>& GetPendingSubstitutions() const { return PendingSubstitutions; }
+
 	UPROPERTY(BlueprintAssignable, Category = "Kicks|Tactics")
 	FOnKicksTacticPlanChanged OnTacticPlanChanged;
 
 	UPROPERTY(BlueprintAssignable, Category = "Kicks|Tactics")
 	FOnKicksQuickTacticChanged OnQuickTacticChanged;
+
+	UPROPERTY(BlueprintAssignable, Category = "Kicks|Tactics|Substitution")
+	FOnKicksSubstitutionExecuted OnSubstitutionExecuted;
 
 protected:
 	UPROPERTY(EditAnywhere, Replicated, BlueprintReadOnly, Category = "Kicks|Tactics")
@@ -109,6 +129,12 @@ protected:
 
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "Kicks|Tactics")
 	TArray<TObjectPtr<AKicksAthleteCharacter>> Roster;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Tactics|Substitution")
+	TArray<FKicksProceduralAthleteRecord> BenchRoster;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Tactics|Substitution")
+	TArray<FKicksPendingSubstitution> PendingSubstitutions;
 
 private:
 	float OffsideTrapTimerRemaining = 0.0f;

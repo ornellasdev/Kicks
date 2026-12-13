@@ -3,6 +3,7 @@
 #include "Ball/KicksBall.h"
 #include "Camera/KicksCameraRig.h"
 #include "Characters/KicksAthleteCharacter.h"
+#include "Core/KicksGameMode.h"
 #include "Core/KicksGameState.h"
 #include "Core/KicksPlayerState.h"
 #include "Core/KicksTypes.h"
@@ -836,4 +837,52 @@ UKicksGoalkeeperComponent* AKicksTeamPlayerController::ResolveTeamGoalkeeper() c
 	}
 
 	return nullptr;
+}
+
+void AKicksTeamPlayerController::RequestPauseMatch()
+{
+	Server_RequestPauseMatch();
+}
+
+void AKicksTeamPlayerController::RequestResumeMatch()
+{
+	Server_RequestResumeMatch();
+}
+
+void AKicksTeamPlayerController::RequestSubstitution(int32 OutSlotIndex, int32 BenchIndex)
+{
+	Server_RequestSubstitution(OutSlotIndex, BenchIndex);
+}
+
+void AKicksTeamPlayerController::Server_RequestPauseMatch_Implementation()
+{
+	if (const UWorld* World = GetWorld())
+	{
+		if (AKicksGameMode* KicksGM = World->GetAuthGameMode<AKicksGameMode>())
+		{
+			KicksGM->RequestMatchPause(this);
+		}
+	}
+}
+
+void AKicksTeamPlayerController::Server_RequestResumeMatch_Implementation()
+{
+	if (const UWorld* World = GetWorld())
+	{
+		if (AKicksGameMode* KicksGM = World->GetAuthGameMode<AKicksGameMode>())
+		{
+			KicksGM->ResumeFromMatchPause(this);
+		}
+	}
+}
+
+void AKicksTeamPlayerController::Server_RequestSubstitution_Implementation(int32 OutSlotIndex, int32 BenchIndex)
+{
+	if (const UWorld* World = GetWorld())
+	{
+		if (AKicksGameMode* KicksGM = World->GetAuthGameMode<AKicksGameMode>())
+		{
+			KicksGM->RequestQueueSubstitution(this, OutSlotIndex, BenchIndex);
+		}
+	}
 }
