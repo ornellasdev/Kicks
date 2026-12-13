@@ -56,6 +56,11 @@ Documentação oficial de design do **KICKS**, um jogo de futebol competitivo de
 13. [13 — Kicks Arena (Modo Semanal Estilo Knockouts — v1.1)](./13-kicks-arena-knockouts.md)
     - Renomeação do treino para Kicks Training, evento semanal Sex→Seg com tentativa única, ligas `Bronze → PRO ARENA`, Top 500 com 2 derrotas e desempate por Gol de Ouro.
 
+### Planejamento de Produção
+
+14. [14 — Prioridades do Protótipo Jogável (Arena 1v1)](./14-prioridades-prototipo-jogavel.md)
+    - Diagnóstico do estado atual, backlog P0/P1/P2, roteiro de playtest e ordem de execução até o protótipo jogável.
+
 ---
 
 ## Documentação Técnica (TDD)
