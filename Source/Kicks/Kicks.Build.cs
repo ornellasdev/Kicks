@@ -13,6 +13,7 @@ public class Kicks : ModuleRules
 			"Engine",
 			"InputCore",
 			"EnhancedInput",
+			"AIModule",
 			"UMG"
 		});
 

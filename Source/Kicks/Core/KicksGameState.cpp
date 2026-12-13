@@ -2,6 +2,7 @@
 #include "Ball/KicksBall.h"
 #include "Characters/KicksAthleteCharacter.h"
 #include "Net/UnrealNetwork.h"
+#include "Tactics/KicksTeamManager.h"
 
 AKicksGameState::AKicksGameState()
 {
@@ -14,6 +15,8 @@ void AKicksGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 
 	DOREPLIFETIME(AKicksGameState, MatchPhase);
 	DOREPLIFETIME(AKicksGameState, MatchBall);
+	DOREPLIFETIME(AKicksGameState, HomeTeamManager);
+	DOREPLIFETIME(AKicksGameState, AwayTeamManager);
 	DOREPLIFETIME(AKicksGameState, HomeScore);
 	DOREPLIFETIME(AKicksGameState, AwayScore);
 	DOREPLIFETIME(AKicksGameState, MatchTimeSeconds);
@@ -32,6 +35,36 @@ void AKicksGameState::SetMatchBall(AKicksBall* NewBall)
 	if (HasAuthority())
 	{
 		MatchBall = NewBall;
+	}
+}
+
+AKicksTeamManager* AKicksGameState::GetTeamManager(EKicksTeamSide TeamSide) const
+{
+	if (TeamSide == EKicksTeamSide::Home)
+	{
+		return HomeTeamManager;
+	}
+	if (TeamSide == EKicksTeamSide::Away)
+	{
+		return AwayTeamManager;
+	}
+	return nullptr;
+}
+
+void AKicksGameState::SetTeamManager(EKicksTeamSide TeamSide, AKicksTeamManager* Manager)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (TeamSide == EKicksTeamSide::Home)
+	{
+		HomeTeamManager = Manager;
+	}
+	else if (TeamSide == EKicksTeamSide::Away)
+	{
+		AwayTeamManager = Manager;
 	}
 }
 

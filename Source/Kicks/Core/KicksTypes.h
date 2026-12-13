@@ -127,6 +127,79 @@ enum class EKicksSaveResult : uint8
 };
 
 UENUM(BlueprintType)
+enum class EKicksFormationType : uint8
+{
+	F_433   UMETA(DisplayName = "4-3-3"),
+	F_442   UMETA(DisplayName = "4-4-2"),
+	F_4231  UMETA(DisplayName = "4-2-3-1"),
+	F_41212 UMETA(DisplayName = "4-1-2-1-2 (Diamond)"),
+	F_352   UMETA(DisplayName = "3-5-2"),
+	F_343   UMETA(DisplayName = "3-4-3"),
+	F_532   UMETA(DisplayName = "5-3-2"),
+	F_4141  UMETA(DisplayName = "4-1-4-1")
+};
+
+UENUM(BlueprintType)
+enum class EKicksDefensiveLineHeight : uint8
+{
+	Low    UMETA(DisplayName = "Low"),
+	Medium UMETA(DisplayName = "Medium"),
+	High   UMETA(DisplayName = "High")
+};
+
+UENUM(BlueprintType)
+enum class EKicksPressingIntensity : uint8
+{
+	Contain      UMETA(DisplayName = "Contain"),
+	Balanced     UMETA(DisplayName = "Balanced"),
+	CounterPress UMETA(DisplayName = "Counter-Press")
+};
+
+UENUM(BlueprintType)
+enum class EKicksAttackingStyle : uint8
+{
+	Possession       UMETA(DisplayName = "Possession"),
+	Balanced         UMETA(DisplayName = "Balanced"),
+	DirectTransition UMETA(DisplayName = "Direct Transition")
+};
+
+UENUM(BlueprintType)
+enum class EKicksFieldRole : uint8
+{
+	GK  UMETA(DisplayName = "Goalkeeper"),
+	CB  UMETA(DisplayName = "Center Back"),
+	LB  UMETA(DisplayName = "Left Back"),
+	RB  UMETA(DisplayName = "Right Back"),
+	CDM UMETA(DisplayName = "Defensive Midfielder"),
+	CM  UMETA(DisplayName = "Central Midfielder"),
+	CAM UMETA(DisplayName = "Attacking Midfielder"),
+	LW  UMETA(DisplayName = "Left Winger"),
+	RW  UMETA(DisplayName = "Right Winger"),
+	ST  UMETA(DisplayName = "Striker")
+};
+
+UENUM(BlueprintType)
+enum class EKicksQuickTacticToggle : uint8
+{
+	AttackingFullbacks UMETA(DisplayName = "Attacking Fullbacks"),
+	BoxInfiltration    UMETA(DisplayName = "Box Infiltration"),
+	HugSideline        UMETA(DisplayName = "Hug Sideline"),
+	ExtraStriker       UMETA(DisplayName = "Extra Striker"),
+	OffsideTrap        UMETA(DisplayName = "Offside Trap"),
+	CounterPressToggle UMETA(DisplayName = "Counter-Press"),
+	CompactBlock       UMETA(DisplayName = "Compact Block"),
+	DropBack           UMETA(DisplayName = "Drop Back")
+};
+
+UENUM(BlueprintType)
+enum class EKicksAIRunCommand : uint8
+{
+	None              UMETA(DisplayName = "None"),
+	TriggerRunInBehind UMETA(DisplayName = "Trigger Run In Behind (L1)"),
+	CallShortSupport  UMETA(DisplayName = "Call Short Support (R1)")
+};
+
+UENUM(BlueprintType)
 enum class EKicksPlayStyle : uint8
 {
 	None             UMETA(DisplayName = "None"),
@@ -281,6 +354,37 @@ struct KICKS_API FKicksShotRequest
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Shooting")
 	EKicksTimingResult TimingResult = EKicksTimingResult::None;
+};
+
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksFormationSlot
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Tactics")
+	EKicksFieldRole Role = EKicksFieldRole::CM;
+
+	/** X in [0..1] (own goal -> opponent goal), Y in [-1..1] (left -> right touchline). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Tactics")
+	FVector2D NormalizedAnchor = FVector2D(0.5f, 0.0f);
+};
+
+USTRUCT(BlueprintType)
+struct KICKS_API FKicksTacticalPlanConfig
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Tactics")
+	EKicksFormationType Formation = EKicksFormationType::F_433;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Tactics")
+	EKicksDefensiveLineHeight LineHeight = EKicksDefensiveLineHeight::Medium;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Tactics")
+	EKicksPressingIntensity Pressing = EKicksPressingIntensity::Balanced;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Kicks|Tactics")
+	EKicksAttackingStyle AttackingStyle = EKicksAttackingStyle::Balanced;
 };
 
 /**

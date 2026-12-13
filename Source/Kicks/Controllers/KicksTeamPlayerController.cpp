@@ -1,4 +1,5 @@
 #include "Controllers/KicksTeamPlayerController.h"
+#include "AI/KicksTacticalAIComponent.h"
 #include "Ball/KicksBall.h"
 #include "Camera/KicksCameraRig.h"
 #include "Characters/KicksAthleteCharacter.h"
@@ -10,6 +11,7 @@
 #include "Goalkeeper/KicksGoalkeeperComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Shooting/KicksShootingComponent.h"
+#include "Tactics/KicksTeamManager.h"
 
 AKicksTeamPlayerController::AKicksTeamPlayerController()
 {
@@ -118,6 +120,22 @@ void AKicksTeamPlayerController::SetupInputComponent()
 			EnhancedInput->BindAction(FlickUpAction, ETriggerEvent::Completed, this, &AKicksTeamPlayerController::HandleFlickUpCompleted);
 			EnhancedInput->BindAction(FlickUpAction, ETriggerEvent::Canceled, this, &AKicksTeamPlayerController::HandleFlickUpCompleted);
 		}
+		if (TacticCycleLeftAction)
+		{
+			EnhancedInput->BindAction(TacticCycleLeftAction, ETriggerEvent::Started, this, &AKicksTeamPlayerController::HandleTacticCycleLeft);
+		}
+		if (TacticCycleRightAction)
+		{
+			EnhancedInput->BindAction(TacticCycleRightAction, ETriggerEvent::Started, this, &AKicksTeamPlayerController::HandleTacticCycleRight);
+		}
+		if (TacticOffenseQuickAction)
+		{
+			EnhancedInput->BindAction(TacticOffenseQuickAction, ETriggerEvent::Started, this, &AKicksTeamPlayerController::HandleTacticOffenseQuick);
+		}
+		if (TacticDefenseQuickAction)
+		{
+			EnhancedInput->BindAction(TacticDefenseQuickAction, ETriggerEvent::Started, this, &AKicksTeamPlayerController::HandleTacticDefenseQuick);
+		}
 	}
 }
 
@@ -125,14 +143,29 @@ void AKicksTeamPlayerController::SetActiveAthlete(AKicksAthleteCharacter* NewAth
 {
 	if (ActiveAthlete && ActiveAthlete != NewAthlete)
 	{
-		ActiveAthlete->SetSprintIntent(false);
-		ActiveAthlete->SetShieldIntent(false);
-		ActiveAthlete->SetJockeyIntent(false);
-		ActiveAthlete->CancelActionIntent();
+		ActiveAthlete->SetHumanControlled(false);
 	}
 
 	ActiveAthlete = NewAthlete;
+
+	if (ActiveAthlete)
+	{
+		ActiveAthlete->SetHumanControlled(true);
+		if (AKicksTeamManager* TeamManager = ResolveTeamManager())
+		{
+			TeamManager->RegisterAthlete(ActiveAthlete);
+		}
+	}
+
 	RefreshCameraTargets();
+}
+
+void AKicksTeamPlayerController::TriggerQuickTactic(EKicksQuickTacticToggle Toggle)
+{
+	if (AKicksTeamManager* TeamManager = ResolveTeamManager())
+	{
+		TeamManager->ToggleQuickTactic(Toggle);
+	}
 }
 
 void AKicksTeamPlayerController::InitializeCameraRig()
@@ -348,6 +381,26 @@ void AKicksTeamPlayerController::HandleShootReleased(const FInputActionValue& Va
 void AKicksTeamPlayerController::HandleFinesseModStarted(const FInputActionValue& Value)
 {
 	bFinesseModifierHeld = true;
+
+	if (!ActiveAthlete || !ActiveAthlete->HasBallControl())
+	{
+		return;
+	}
+
+	if (const AKicksTeamManager* TeamManager = ResolveTeamManager())
+	{
+		const FVector LookDir = ActiveAthlete->GetLastMoveIntentWorld().IsNearlyZero()
+			? ActiveAthlete->GetActorForwardVector()
+			: ActiveAthlete->GetLastMoveIntentWorld();
+
+		if (AKicksAthleteCharacter* Target = TeamManager->FindTeammateInLookCone(ActiveAthlete, LookDir))
+		{
+			if (UKicksTacticalAIComponent* TargetAI = Target->GetTacticalAIComponent())
+			{
+				TargetAI->IssueRunCommand(EKicksAIRunCommand::CallShortSupport);
+			}
+		}
+	}
 }
 
 void AKicksTeamPlayerController::HandleFinesseModCompleted(const FInputActionValue& Value)
@@ -358,6 +411,45 @@ void AKicksTeamPlayerController::HandleFinesseModCompleted(const FInputActionVal
 void AKicksTeamPlayerController::HandleChipModStarted(const FInputActionValue& Value)
 {
 	bChipModifierHeld = true;
+
+	if (!ActiveAthlete)
+	{
+		return;
+	}
+
+	AKicksTeamManager* TeamManager = ResolveTeamManager();
+	if (!TeamManager)
+	{
+		return;
+	}
+
+	if (ActiveAthlete->HasBallControl())
+	{
+		const FVector LookDir = ActiveAthlete->GetLastMoveIntentWorld().IsNearlyZero()
+			? ActiveAthlete->GetActorForwardVector()
+			: ActiveAthlete->GetLastMoveIntentWorld();
+
+		if (AKicksAthleteCharacter* Target = TeamManager->FindTeammateInLookCone(ActiveAthlete, LookDir))
+		{
+			if (UKicksTacticalAIComponent* TargetAI = Target->GetTacticalAIComponent())
+			{
+				TargetAI->IssueRunCommand(EKicksAIRunCommand::TriggerRunInBehind);
+			}
+		}
+		return;
+	}
+
+	if (!ActiveAthlete->IsInOffensiveActionRange())
+	{
+		const AKicksBall* MatchBall = ResolveMatchBall();
+		if (MatchBall && !TeamManager->DoesTeamHavePossession(MatchBall))
+		{
+			if (AKicksAthleteCharacter* ClosestDef = TeamManager->FindClosestOutfieldAthleteToPoint(MatchBall->GetActorLocation(), ActiveAthlete))
+			{
+				SetActiveAthlete(ClosestDef);
+			}
+		}
+	}
 }
 
 void AKicksTeamPlayerController::HandleChipModCompleted(const FInputActionValue& Value)
@@ -394,11 +486,25 @@ void AKicksTeamPlayerController::HandleSkillStickTriggered(const FInputActionVal
 	if (ActiveAthlete->HasBallControl())
 	{
 		ActiveAthlete->ApplySkillStickIntent(StickAxis, bChipModifierHeld, bSprintHeld);
+		return;
+	}
+
+	if (!bDirectionalSwitchConsumed && StickAxis.Size() >= 0.65f)
+	{
+		if (const AKicksTeamManager* TeamManager = ResolveTeamManager())
+		{
+			if (AKicksAthleteCharacter* NextCandidate = TeamManager->FindDirectionalSwitchCandidate(ActiveAthlete, StickAxis))
+			{
+				bDirectionalSwitchConsumed = true;
+				SetActiveAthlete(NextCandidate);
+			}
+		}
 	}
 }
 
 void AKicksTeamPlayerController::HandleSkillStickCompleted(const FInputActionValue& Value)
 {
+	bDirectionalSwitchConsumed = false;
 	if (ActiveAthlete)
 	{
 		ActiveAthlete->ResetSkillStickIntent();
@@ -425,6 +531,68 @@ void AKicksTeamPlayerController::HandleFlickUpCompleted(const FInputActionValue&
 	{
 		TeamGK->SetManualMoveInput(FVector2D::ZeroVector);
 	}
+}
+
+void AKicksTeamPlayerController::HandleTacticCycleLeft(const FInputActionValue& Value)
+{
+	if (AKicksTeamManager* TeamManager = ResolveTeamManager())
+	{
+		TeamManager->CycleTacticPlan(-1);
+	}
+}
+
+void AKicksTeamPlayerController::HandleTacticCycleRight(const FInputActionValue& Value)
+{
+	if (AKicksTeamManager* TeamManager = ResolveTeamManager())
+	{
+		TeamManager->CycleTacticPlan(1);
+	}
+}
+
+void AKicksTeamPlayerController::HandleTacticOffenseQuick(const FInputActionValue& Value)
+{
+	static constexpr EKicksQuickTacticToggle OffenseOptions[] = {
+		EKicksQuickTacticToggle::BoxInfiltration,
+		EKicksQuickTacticToggle::AttackingFullbacks,
+		EKicksQuickTacticToggle::HugSideline,
+		EKicksQuickTacticToggle::ExtraStriker
+	};
+
+	const EKicksQuickTacticToggle Chosen = OffenseOptions[OffenseQuickIndex % 4];
+	++OffenseQuickIndex;
+	TriggerQuickTactic(Chosen);
+}
+
+void AKicksTeamPlayerController::HandleTacticDefenseQuick(const FInputActionValue& Value)
+{
+	TriggerQuickTactic(EKicksQuickTacticToggle::OffsideTrap);
+}
+
+AKicksBall* AKicksTeamPlayerController::ResolveMatchBall() const
+{
+	if (const UWorld* World = GetWorld())
+	{
+		if (const AKicksGameState* KicksGS = World->GetGameState<AKicksGameState>())
+		{
+			return KicksGS->GetMatchBall();
+		}
+	}
+	return nullptr;
+}
+
+AKicksTeamManager* AKicksTeamPlayerController::ResolveTeamManager() const
+{
+	if (const UWorld* World = GetWorld())
+	{
+		if (const AKicksGameState* KicksGS = World->GetGameState<AKicksGameState>())
+		{
+			if (ActiveAthlete)
+			{
+				return KicksGS->GetTeamManager(ActiveAthlete->GetTeamSide());
+			}
+		}
+	}
+	return nullptr;
 }
 
 UKicksGoalkeeperComponent* AKicksTeamPlayerController::ResolveTeamGoalkeeper() const

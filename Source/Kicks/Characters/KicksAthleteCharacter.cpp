@@ -1,4 +1,6 @@
 #include "Characters/KicksAthleteCharacter.h"
+#include "AI/KicksAIController.h"
+#include "AI/KicksTacticalAIComponent.h"
 #include "Ball/KicksBall.h"
 #include "Ball/KicksBallControlComponent.h"
 #include "Characters/KicksAttributeComponent.h"
@@ -19,6 +21,8 @@ AKicksAthleteCharacter::AKicksAthleteCharacter(const FObjectInitializer& ObjectI
 {
 	PrimaryActorTick.bCanEverTick = false;
 	bReplicates = true;
+	AIControllerClass = AKicksAIController::StaticClass();
+	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 
 	// Rotação controlada pela movimentação, não pelo yaw da câmera
 	bUseControllerRotationPitch = false;
@@ -35,6 +39,7 @@ AKicksAthleteCharacter::AKicksAthleteCharacter(const FObjectInitializer& ObjectI
 	DribblingComponent = CreateDefaultSubobject<UKicksDribblingComponent>(TEXT("DribblingComponent"));
 	DefendingComponent = CreateDefaultSubobject<UKicksDefendingComponent>(TEXT("DefendingComponent"));
 	GoalkeeperComponent = CreateDefaultSubobject<UKicksGoalkeeperComponent>(TEXT("GoalkeeperComponent"));
+	TacticalAIComponent = CreateDefaultSubobject<UKicksTacticalAIComponent>(TEXT("TacticalAIComponent"));
 }
 
 void AKicksAthleteCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -42,6 +47,8 @@ void AKicksAthleteCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	DOREPLIFETIME(AKicksAthleteCharacter, TeamSide);
+	DOREPLIFETIME(AKicksAthleteCharacter, bIsHumanControlled);
+	DOREPLIFETIME(AKicksAthleteCharacter, FormationSlotIndex);
 }
 
 void AKicksAthleteCharacter::SetTeamSide(EKicksTeamSide NewTeamSide)
@@ -49,6 +56,31 @@ void AKicksAthleteCharacter::SetTeamSide(EKicksTeamSide NewTeamSide)
 	if (HasAuthority())
 	{
 		TeamSide = NewTeamSide;
+	}
+}
+
+void AKicksAthleteCharacter::SetHumanControlled(bool bNewHumanControlled)
+{
+	bIsHumanControlled = bNewHumanControlled;
+	if (!bIsHumanControlled)
+	{
+		SetSprintIntent(false);
+		SetShieldIntent(false);
+		SetJockeyIntent(false);
+		CancelActionIntent();
+	}
+	else if (TacticalAIComponent)
+	{
+		TacticalAIComponent->ClearRunCommand();
+		SetJockeyIntent(false);
+	}
+}
+
+void AKicksAthleteCharacter::SetFormationSlotIndex(int32 NewSlotIndex)
+{
+	if (HasAuthority())
+	{
+		FormationSlotIndex = NewSlotIndex;
 	}
 }
 

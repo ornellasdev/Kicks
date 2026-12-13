@@ -1,12 +1,15 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Core/KicksTypes.h"
 #include "GameFramework/PlayerController.h"
 #include "InputActionValue.h"
 #include "KicksTeamPlayerController.generated.h"
 
 class AKicksAthleteCharacter;
+class AKicksBall;
 class AKicksCameraRig;
+class AKicksTeamManager;
 class UInputAction;
 class UInputMappingContext;
 class UKicksGoalkeeperComponent;
@@ -28,6 +31,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Kicks|Controller")
 	AKicksAthleteCharacter* GetActiveAthlete() const { return ActiveAthlete; }
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Tactics")
+	void TriggerQuickTactic(EKicksQuickTacticToggle Toggle);
 
 protected:
 	virtual void BeginPlay() override;
@@ -73,6 +79,18 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Input")
 	TObjectPtr<UInputAction> FlickUpAction;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Input|Tactics")
+	TObjectPtr<UInputAction> TacticCycleLeftAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Input|Tactics")
+	TObjectPtr<UInputAction> TacticCycleRightAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Input|Tactics")
+	TObjectPtr<UInputAction> TacticOffenseQuickAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Input|Tactics")
+	TObjectPtr<UInputAction> TacticDefenseQuickAction;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Camera")
 	TSubclassOf<AKicksCameraRig> CameraRigClass;
 
@@ -105,12 +123,20 @@ private:
 	void HandleSkillStickCompleted(const FInputActionValue& Value);
 	void HandleFlickUpStarted(const FInputActionValue& Value);
 	void HandleFlickUpCompleted(const FInputActionValue& Value);
+	void HandleTacticCycleLeft(const FInputActionValue& Value);
+	void HandleTacticCycleRight(const FInputActionValue& Value);
+	void HandleTacticOffenseQuick(const FInputActionValue& Value);
+	void HandleTacticDefenseQuick(const FInputActionValue& Value);
 	void InitializeCameraRig();
 	void RefreshCameraTargets();
+	AKicksBall* ResolveMatchBall() const;
+	AKicksTeamManager* ResolveTeamManager() const;
 	UKicksGoalkeeperComponent* ResolveTeamGoalkeeper() const;
 
 	bool bSprintHeld = false;
 	bool bFinesseModifierHeld = false;
 	bool bChipModifierHeld = false;
 	bool bRightStickClickHeld = false;
+	bool bDirectionalSwitchConsumed = false;
+	int32 OffenseQuickIndex = 0;
 };

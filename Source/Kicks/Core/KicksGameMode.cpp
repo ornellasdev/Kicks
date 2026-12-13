@@ -9,6 +9,7 @@
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Match/KicksGoalVolume.h"
+#include "Tactics/KicksTeamManager.h"
 #include "TimerManager.h"
 
 AKicksGameMode::AKicksGameMode()
@@ -18,6 +19,7 @@ AKicksGameMode::AKicksGameMode()
 	GameStateClass = AKicksGameState::StaticClass();
 	BallClass = AKicksBall::StaticClass();
 	GoalVolumeClass = AKicksGoalVolume::StaticClass();
+	TeamManagerClass = AKicksTeamManager::StaticClass();
 }
 
 void AKicksGameMode::BeginPlay()
@@ -48,6 +50,8 @@ void AKicksGameMode::BeginPlay()
 			{
 				SpawnGoalVolumesIfNeeded();
 			}
+
+			SetupTeamManagersAndRoster(KicksGS);
 		}
 	}
 }
@@ -106,6 +110,54 @@ void AKicksGameMode::SpawnGoalVolumesIfNeeded()
 	if (AKicksGoalVolume* AwayGoal = World->SpawnActor<AKicksGoalVolume>(GoalVolumeClass, FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams))
 	{
 		AwayGoal->ConfigureForTeamSide(EKicksTeamSide::Away);
+	}
+}
+
+void AKicksGameMode::SetupTeamManagersAndRoster(AKicksGameState* KicksGS)
+{
+	UWorld* World = GetWorld();
+	if (!World || !KicksGS || !TeamManagerClass)
+	{
+		return;
+	}
+
+	auto GetOrCreateManager = [World, KicksGS, this](EKicksTeamSide Side) -> AKicksTeamManager*
+	{
+		if (AKicksTeamManager* Existing = KicksGS->GetTeamManager(Side))
+		{
+			return Existing;
+		}
+
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AKicksTeamManager* NewManager = World->SpawnActor<AKicksTeamManager>(TeamManagerClass, FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams))
+		{
+			NewManager->SetTeamSide(Side);
+			KicksGS->SetTeamManager(Side, NewManager);
+			return NewManager;
+		}
+		return nullptr;
+	};
+
+	AKicksTeamManager* HomeManager = GetOrCreateManager(EKicksTeamSide::Home);
+	AKicksTeamManager* AwayManager = GetOrCreateManager(EKicksTeamSide::Away);
+
+	TArray<AActor*> FoundAthletes;
+	UGameplayStatics::GetAllActorsOfClass(World, AKicksAthleteCharacter::StaticClass(), FoundAthletes);
+
+	for (AActor* Actor : FoundAthletes)
+	{
+		if (AKicksAthleteCharacter* Athlete = Cast<AKicksAthleteCharacter>(Actor))
+		{
+			if (Athlete->GetTeamSide() == EKicksTeamSide::Home && HomeManager)
+			{
+				HomeManager->RegisterAthlete(Athlete);
+			}
+			else if (Athlete->GetTeamSide() == EKicksTeamSide::Away && AwayManager)
+			{
+				AwayManager->RegisterAthlete(Athlete);
+			}
+		}
 	}
 }
 

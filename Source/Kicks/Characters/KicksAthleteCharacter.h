@@ -14,6 +14,7 @@ class UKicksMovementComponent;
 class UKicksPassingComponent;
 class UKicksShootingComponent;
 class UKicksStaminaComponent;
+class UKicksTacticalAIComponent;
 
 /**
  * Atleta jogável do KICKS.
@@ -100,7 +101,22 @@ public:
 	UKicksGoalkeeperComponent* GetGoalkeeperComponent() const { return GoalkeeperComponent; }
 
 	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
+	UKicksTacticalAIComponent* GetTacticalAIComponent() const { return TacticalAIComponent; }
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
 	bool IsGoalkeeper() const;
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
+	bool IsHumanControlled() const { return bIsHumanControlled; }
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete")
+	void SetHumanControlled(bool bNewHumanControlled);
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
+	int32 GetFormationSlotIndex() const { return FormationSlotIndex; }
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete")
+	void SetFormationSlotIndex(int32 NewSlotIndex);
 
 	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
 	EKicksTeamSide GetTeamSide() const { return TeamSide; }
@@ -123,6 +139,12 @@ public:
 protected:
 	UPROPERTY(EditAnywhere, Replicated, BlueprintReadOnly, Category = "Kicks|Athlete")
 	EKicksTeamSide TeamSide = EKicksTeamSide::Home;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Athlete")
+	bool bIsHumanControlled = false;
+
+	UPROPERTY(EditAnywhere, Replicated, BlueprintReadOnly, Category = "Kicks|Athlete")
+	int32 FormationSlotIndex = -1;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Kicks|Components")
 	TObjectPtr<UKicksAttributeComponent> AttributeComponent;
@@ -147,6 +169,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Kicks|Components")
 	TObjectPtr<UKicksGoalkeeperComponent> GoalkeeperComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Kicks|Components")
+	TObjectPtr<UKicksTacticalAIComponent> TacticalAIComponent;
 
 private:
 	FVector LastMoveIntentWorld = FVector::ZeroVector;

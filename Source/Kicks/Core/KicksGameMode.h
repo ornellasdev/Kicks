@@ -8,6 +8,7 @@
 class AKicksAthleteCharacter;
 class AKicksBall;
 class AKicksGoalVolume;
+class AKicksTeamManager;
 
 UCLASS()
 class KICKS_API AKicksGameMode : public AGameModeBase
@@ -30,6 +31,9 @@ protected:
 	TSubclassOf<AKicksGoalVolume> GoalVolumeClass;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Match")
+	TSubclassOf<AKicksTeamManager> TeamManagerClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Match")
 	bool bAutoSpawnGoalVolumes = true;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Match")
@@ -39,5 +43,6 @@ private:
 	FTimerHandle GoalResetTimerHandle;
 
 	void SpawnGoalVolumesIfNeeded();
+	void SetupTeamManagersAndRoster(AKicksGameState* KicksGS);
 	void ResetBallAfterGoal();
 };

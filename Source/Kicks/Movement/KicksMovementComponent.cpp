@@ -6,6 +6,7 @@ UKicksMovementComponent::UKicksMovementComponent()
 {
 	bOrientRotationToMovement = true;
 	bUseControllerDesiredRotation = false;
+	bRunPhysicsWithNoController = true;
 	RotationRate = FRotator(0.0f, 640.0f, 0.0f);
 	MaxWalkSpeed = BaseJogSpeed;
 	MaxAcceleration = 2000.0f;

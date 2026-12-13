@@ -7,6 +7,7 @@
 
 class AKicksAthleteCharacter;
 class AKicksBall;
+class AKicksTeamManager;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnKicksScoreChanged, int32, HomeScore, int32, AwayScore);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnKicksGoalScored, EKicksTeamSide, ScoringTeam, AKicksAthleteCharacter*, Scorer);
@@ -33,6 +34,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Match")
 	void SetMatchBall(AKicksBall* NewBall);
 
+	UFUNCTION(BlueprintPure, Category = "Kicks|Match")
+	AKicksTeamManager* GetTeamManager(EKicksTeamSide TeamSide) const;
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Match")
+	void SetTeamManager(EKicksTeamSide TeamSide, AKicksTeamManager* Manager);
+
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Match")
 	void AddScore(EKicksTeamSide ScoringTeam, AKicksAthleteCharacter* Scorer);
 
@@ -54,6 +61,12 @@ public:
 protected:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Match")
 	TObjectPtr<AKicksBall> MatchBall;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Match")
+	TObjectPtr<AKicksTeamManager> HomeTeamManager;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Match")
+	TObjectPtr<AKicksTeamManager> AwayTeamManager;
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Match")
 	EKicksMatchPhase MatchPhase = EKicksMatchPhase::PreMatch;
 
