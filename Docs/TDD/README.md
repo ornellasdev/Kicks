@@ -13,7 +13,7 @@ Documentação técnica oficial do **KICKS** para **Unreal Engine 5.4 / 5.5 (C++
 | **Camada de UI & Ajuste** | Blueprints (UMG / DataAssets) | Designers/iteradores ajustam curvas, câmeras e HUD sem recompilar C++ |
 | **Desacoplamento de Controle** | `Controller` ≠ `Athlete` | Permite reutilizar 100% do gameplay da Fase 1 (1v1) no **Kicks Clubs (v2.0)** |
 | **Preparação de Rede** | *Server-Authoritative* desde a `v0.1` | Separação estrita `Input → Request (RPC) → Simulação` evita refatoração traumática na `v0.8` |
-| **Backend & Online** | Supabase + Epic Online Services (EOS) | Persistência de contas/atletas procedurais/MMR no Supabase; lobbies/matchmaking/voz via EOS |
+| **Backend & Online** | Azure PlayFab + Azure Functions + Supabase (PostgreSQL) | PlayFab cuida de identidade, Cross-Play, Economy v2 (`KP`/`KC`), Passe, MMR, Matchmaking e MPS; Supabase garante unicidade global de atletas (`UNIQUE`) e Mercado via Azure Functions |
 
 ---
 
@@ -36,6 +36,8 @@ Documentação técnica oficial do **KICKS** para **Unreal Engine 5.4 / 5.5 (C++
 2. [02 — Componentes de Gameplay e Física da Bola (`v0.1–v0.5`)](./02-componentes-e-sistemas-v01-v05.md)
    - Especificação das classes C++ de `AKicksAthleteCharacter`, `AKicksBall` e todos os `UKicks*Component` (Movimentação, Stamina Dupla, Atributos, Domínio, Passe, Finalização com Timing, Drible, Defesa e Goleiro).
 3. [03 — Câmeras, Campo Oficial, HUD, Rede e Backend](./03-camera-campo-e-backend.md)
-   - `AKicksCameraRig`, dimensões oficiais e detecção de gol, arquitetura de HUD configurável, modelo de replicação (`v0.8`) e contrato de dados com Supabase/EOS.
+   - `AKicksCameraRig`, dimensões oficiais e detecção de gol, arquitetura de HUD configurável, modelo de replicação (`v0.8`) e resumo do backend híbrido.
 4. [04 — Plano de Implementação da v0.1](./04-plano-implementacao-v01.md)
    - Lista exata de classes, DataAssets, mapas e critérios objetivos de conclusão para entregar a `v0.1` jogável.
+5. [05 — Arquitetura de Backend (Azure PlayFab + Azure Functions + Supabase)](./05-arquitetura-backend-playfab-supabase.md)
+   - Fluxos atômicos de geração única de atletas ("Cartório Global"), Mercado/Transferências, schema PostgreSQL e contrato C++ UE5.

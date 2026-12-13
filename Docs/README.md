@@ -63,3 +63,4 @@ Documentação oficial de design do **KICKS**, um jogo de futebol competitivo de
   - [02 — Componentes de Gameplay e Física da Bola (`v0.1–v0.5`)](./TDD/02-componentes-e-sistemas-v01-v05.md)
   - [03 — Câmeras, Campo Oficial, HUD, Rede e Backend](./TDD/03-camera-campo-e-backend.md)
   - [04 — Plano de Implementação da v0.1](./TDD/04-plano-implementacao-v01.md)
+  - [05 — Arquitetura de Backend (Azure PlayFab + Azure Functions + Supabase)](./TDD/05-arquitetura-backend-playfab-supabase.md)

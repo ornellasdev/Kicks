@@ -56,10 +56,13 @@ Construída com **UMG** vinculada via **Delegates/Events** (zero lógica pesada 
 
 ---
 
-## 5. Integração de Backend (Supabase + Epic Online Services)
+## 5. Integração de Backend (Azure PlayFab + Azure Functions + Supabase)
 
 | Serviço | Responsabilidade Técnica |
 | :--- | :--- |
-| **Supabase (PostgreSQL + Auth + Edge Functions)** | Contas de usuário, elencos de atletas procedurais (JSON/tabelas relacionais de atributos, XP e PlayStyles), saldos de `KP` e `KC`, Passe Bimestral, Mercado entre jogadores e histórico de MMR/divisões |
-| **Epic Online Services (EOS)** | Matchmaking por região + MMR, criação de Lobbies Privados (Custom Matches / Torneios), lista de amigos, presença online e base para crossplay futuro (PC + Consoles) |
-| **Segurança de Economia** | Toda alteração de `KP`, `KC`, XP, packs, respec e MMR ocorre exclusivamente via **Edge Functions / Servidor Dedicado** — nunca diretamente pelo cliente do jogo |
+| **Azure PlayFab (Carteira, Identidade & Multiplayer)** | Login multiplataforma (`PlayFabId`), Cross-Play, Economy v2 (saldos `KP`/`KC`, loja e inventário), Passe Bimestral, MMR/Matchmaking, Lobbies Privados e hospedagem de servidores dedicados no **PlayFab Multiplayer Servers (MPS)** |
+| **Azure Functions** | Camada server-side acionada pelo PlayFab para geração única de atletas, Mercado entre jogadores, respec e processamento de recompensas |
+| **Supabase (PostgreSQL — Cartório Global)** | Registro Único Global dos atletas (`dna_hash` com restrição `UNIQUE` bloqueando duplicatas no mesmo milissegundo), atributos/XP detalhados, listagens e histórico do Mercado/Transferências |
+| **Segurança de Economia** | Toda alteração de `KP`, `KC`, posse de atletas, respec e MMR ocorre exclusivamente via **Azure Functions / PlayFab / Servidor Dedicado (MPS)** — nunca diretamente pelo cliente UE5 |
+
+> Especificação completa de tabelas, fluxos atômicos e contrato UE5 C++ em [05-arquitetura-backend-playfab-supabase.md](./05-arquitetura-backend-playfab-supabase.md).

@@ -33,8 +33,8 @@
 | **C++20** | Sistemas core (movimentação, física da bola, stamina, ações, rede, IA) |
 | **Blueprints / UMG** | Prototipagem, câmeras, animações e HUD |
 | **Blender** | Modelagem 3D |
-| **Supabase** | Contas, atletas procedurais, economia (`KP`/`KC`), Passe e MMR |
-| **Epic Online Services (EOS)** | Matchmaking, lobbies privados e recursos online |
+| **Azure PlayFab** | Login multiplataforma, Cross-Play, Economy v2 (`KP`/`KC`), Passe Bimestral, MMR, Matchmaking e Servidores Dedicados (MPS) |
+| **Azure Functions + Supabase (PostgreSQL)** | Cartório Global de Atletas Únicos (`UNIQUE dna_hash`) e Mercado/Transferências entre jogadores |
 | **GitHub + Git LFS** | Versionamento de código e assets |
 
 ---
@@ -52,4 +52,4 @@
 - [x] **v0.6 (Base C++)** — Táticas e IA (`AKicksTeamManager`, 8 formações, planos no `D-Pad`, troca `L1/RS`, chamadas `L1/R1` e `UKicksTacticalAIComponent`)
 - [x] **v0.7 (Base C++)** — Partida completa 11v11 offline (cronômetro `2×5 min` + acréscimos, auto-spawn 11v11, arbitragem `AKicksRefereeManager` e HUD/Radar base)
 - [x] **v0.8 (Base C++)** — Multiplayer online 1v1 em servidores dedicados 60 Hz (`KicksServer.Target.cs`, `AKicksPlayerState`, `Server_*` RPCs, `NetMulticast` e compensação de Timing)
-- [ ] **v0.9** — Matchmaking/EOS, Kicks Ranked (MMR/Elo), elencos procedurais (Supabase) e Custom Matches
+- [ ] **v0.9** — Integração **Azure PlayFab** (Matchmaking, MMR Ranked, Economy v2 `KP`/`KC`, Custom Matches) + **Azure Functions & Supabase** (Cartório Global de Atletas Únicos e Mercado)

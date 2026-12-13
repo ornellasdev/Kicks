@@ -8,8 +8,9 @@
 | **C++** | Sistemas core (física da bola, movimentação, gameplay, networking, IA) |
 | **Blueprints** | Prototipagem rápida, UI/HUD, câmera e ajustes de design |
 | **Blender** | Modelagem 3D de atletas, bola, estádios e acessórios |
-| **Supabase** | Contas, perfis, inventário cosmético, elencos procedurais, MMR e progressão |
-| **Epic Online Services (EOS)** | Matchmaking, lobbies, amigos, crossplay futuro e serviços online |
+| **Azure PlayFab** | Login multiplataforma, Cross-Play, Economy v2 (`KP`/`KC`), Passe Bimestral, MMR/Matchmaking, Lobbies e Servidores Dedicados (MPS) |
+| **Azure Functions** | Orquestração server-side para geração única de atletas, Mercado, respec e recompensas pós-partida |
+| **Supabase (PostgreSQL)** | Cartório Global de Atletas (`UNIQUE dna_hash` contra duplicatas concorrentes) e Mercado/Transferências entre jogadores |
 | **GitHub + Git LFS** | Controle de versão de código e assets binários |
 | **GitHub Actions** | Automação de builds, validações e QA |
 

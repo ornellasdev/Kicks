@@ -30,7 +30,7 @@ O coração técnico do KICKS é garantir que **`AKicksAthleteCharacter` nunca d
 
 | Classe C++ | Classe Base UE5 | Responsabilidade Principal |
 | :--- | :--- | :--- |
-| `UKicksGameInstance` | `UGameInstance` | Sessão do jogador, autenticação Supabase/EOS, configurações de câmera/HUD e cache de perfil |
+| `UKicksGameInstance` | `UGameInstance` | Sessão do jogador, autenticação Azure PlayFab (`PlayFabId`), configurações de câmera/HUD e cache local de elenco |
 | `AKicksGameMode` | `AGameModeBase` | **Somente Servidor:** regras da partida, spawn de equipes/bola, validação de gols, faltas, cronômetro (2×5 min) e fluxo de estados |
 | `AKicksGameState` | `AGameStateBase` | **Replicado a todos:** placar, tempo de jogo, `EKicksMatchPhase` (Kickoff, Playing, GoalScored, SetPiece, HalfTime, FullTime), referência à `AKicksBall` |
 | `AKicksPlayerState` | `APlayerState` | **Replicado:** ID da conta, time (`Home`/`Away`), plano tático ativo, substituições restantes e estatísticas |
