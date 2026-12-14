@@ -117,6 +117,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Contact")
 	float LooseBallPopSpeed = 520.0f;
 
+	/** Tempo em que o atleta desarmado não pode dominar a bola de volta. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Contact")
+	float DispossessedLockoutSec = 0.45f;
+
 	/** Durante uma finta, o desarme só acerta a bola a esta distância (e de frente). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Contact")
 	float EvadedTackleMaxDistCm = 70.0f;

@@ -257,7 +257,8 @@ bool UKicksDefendingComponent::TryDispossessBall(
 		return false;
 	}
 
-	if (AKicksAthleteCharacter* CurrentOwner = MatchBall->GetCurrentControllerAthlete())
+	AKicksAthleteCharacter* PreviousCarrier = MatchBall->GetCurrentControllerAthlete();
+	if (AKicksAthleteCharacter* CurrentOwner = PreviousCarrier)
 	{
 		if (CurrentOwner->IsGoalkeeper() || CurrentOwner->GetTeamSide() == Defender->GetTeamSide())
 		{
@@ -275,6 +276,8 @@ bool UKicksDefendingComponent::TryDispossessBall(
 		{
 			OpponentControl->ReleaseBallControl();
 		}
+		// Sem isso o portador, ainda colado na bola, a dominava de novo no mesmo quadro e anulava o desarme.
+		MatchBall->LockOutDispossessed(CurrentOwner, DispossessedLockoutSec);
 	}
 
 	if (bClaim && Defender->GetBallControlComponent()->ClaimTackledBall(MatchBall))
@@ -282,7 +285,24 @@ bool UKicksDefendingComponent::TryDispossessBall(
 		return true;
 	}
 
-	const FVector CleanKnockDir = ToBallDir.IsNearlyZero() ? TackleDir : FMath::Lerp(TackleDir, ToBallDir, 0.5f).GetSafeNormal2D();
+	FVector CleanKnockDir = ToBallDir.IsNearlyZero() ? TackleDir : FMath::Lerp(TackleDir, ToBallDir, 0.5f).GetSafeNormal2D();
+	if (PreviousCarrier)
+	{
+		// De frente, o toque mandava a bola direto no corpo do portador, que a dominava de volta:
+		// desvia para o lado oposto ao do portador, um pouco para trás do defensor.
+		const FVector ToCarrier(PreviousCarrier->GetActorLocation().X - BallLoc.X, PreviousCarrier->GetActorLocation().Y - BallLoc.Y, 0.0f);
+		const float CarrierDist = ToCarrier.Size();
+		if (CarrierDist < 140.0f && (CarrierDist < 1.0f || FVector::DotProduct(CleanKnockDir, ToCarrier / CarrierDist) > 0.3f))
+		{
+			FVector Side = FVector::CrossProduct(FVector::UpVector, TackleDir).GetSafeNormal2D();
+			const float CarrierSide = FVector::DotProduct(Side, ToCarrier);
+			if (FMath::Abs(CarrierSide) > 5.0f ? CarrierSide > 0.0f : FMath::RandBool())
+			{
+				Side = -Side;
+			}
+			CleanKnockDir = (Side * 0.9f - TackleDir * 0.3f).GetSafeNormal2D();
+		}
+	}
 	MatchBall->ApplyKickImpulse(CleanKnockDir * KickImpulseSpeed, FVector::ZeroVector, Defender, 0.16f, true);
 	return true;
 }

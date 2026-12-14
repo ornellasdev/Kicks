@@ -127,6 +127,11 @@ private:
 	float SkillCancelableRemaining = 0.0f;
 	float EvasionRemaining = 0.0f;
 
+	/** Passo da finta sustentado por parte da duração: um único impulso era freado pelo atrito em ~0,1 s (passo de ~13 cm). */
+	FVector BurstVelocity = FVector::ZeroVector;
+	float BurstRemaining = 0.0f;
+	float BurstDuration = 0.0f;
+
 	ELocalStickDir PreviousStickDir = ELocalStickDir::None;
 	float PreviousStickSideSign = 1.0f;
 	float ComboTimerRemaining = 0.0f;

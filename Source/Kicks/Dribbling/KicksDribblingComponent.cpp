@@ -32,6 +32,29 @@ void UKicksDribblingComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 		EvasionRemaining = FMath::Max(0.0f, EvasionRemaining - DeltaTime);
 	}
 
+	if (BurstRemaining > 0.0f)
+	{
+		BurstRemaining = FMath::Max(0.0f, BurstRemaining - DeltaTime);
+		AKicksAthleteCharacter* Athlete = Cast<AKicksAthleteCharacter>(GetOwner());
+		UKicksMovementComponent* MoveComp = Athlete ? Athlete->GetKicksMovement() : nullptr;
+		if (!MoveComp || !Athlete->HasAuthority() || Athlete->IsStaggered())
+		{
+			BurstRemaining = 0.0f;
+		}
+		else
+		{
+			// Mantém a velocidade da finta na direção do passo, desacelerando no fim, sem anular o resto do movimento.
+			const float Alpha = BurstDuration > 0.0f ? BurstRemaining / BurstDuration : 0.0f;
+			const FVector Dir = BurstVelocity.GetSafeNormal2D();
+			const float WantedSpeed = BurstVelocity.Size2D() * FMath::Lerp(0.55f, 1.0f, Alpha);
+			const float AlongSpeed = FVector::DotProduct(FVector(MoveComp->Velocity.X, MoveComp->Velocity.Y, 0.0f), Dir);
+			if (AlongSpeed < WantedSpeed)
+			{
+				MoveComp->Velocity += Dir * (WantedSpeed - AlongSpeed);
+			}
+		}
+	}
+
 	if (SkillCancelableRemaining > 0.0f)
 	{
 		SkillCancelableRemaining = FMath::Max(0.0f, SkillCancelableRemaining - DeltaTime);
@@ -204,6 +227,7 @@ void UKicksDribblingComponent::CancelSkillMove()
 	ActiveSkillMove = EKicksSkillMoveType::None;
 	SkillCooldownRemaining = 0.05f;
 	SkillCancelableRemaining = 0.0f;
+	BurstRemaining = 0.0f;
 }
 
 bool UKicksDribblingComponent::CanPerformSkillMove(EKicksSkillMoveType SkillType) const
@@ -320,6 +344,9 @@ void UKicksDribblingComponent::ExecuteSkillMove(EKicksSkillMoveType SkillType, f
 			// Passo explosivo no chão (sem LaunchCharacter, que tiraria o atleta do modo Walking).
 			const FVector Step = Profile.BodyDir.GetSafeNormal2D() * Burst;
 			MoveComp->Velocity = FVector(Step.X, Step.Y, MoveComp->Velocity.Z);
+			BurstVelocity = Step;
+			BurstDuration = Profile.DurationSec * 0.6f;
+			BurstRemaining = BurstDuration;
 		}
 	}
 

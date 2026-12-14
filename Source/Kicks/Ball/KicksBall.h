@@ -47,6 +47,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Kicks|Ball")
 	bool CanBeControlledBy(const AKicksAthleteCharacter* Athlete) const;
 
+	/** Impede que Athlete (quem acabou de ser desarmado) domine a bola de volta por Seconds. */
+	void LockOutDispossessed(AKicksAthleteCharacter* Athlete, float Seconds);
+
 	UFUNCTION(BlueprintPure, Category = "Kicks|Ball")
 	bool IsGrounded() const;
 
@@ -112,6 +115,8 @@ protected:
 private:
 	TWeakObjectPtr<AKicksAthleteCharacter> LockedOutAthlete;
 	float ControlLockoutRemaining = 0.0f;
+	TWeakObjectPtr<AKicksAthleteCharacter> DispossessedAthlete;
+	float DispossessedLockoutRemaining = 0.0f;
 	float LastGoalFrameSoundTime = -10.0f;
 
 	void ApplyAerodynamicsAndFriction(float DeltaTime);
