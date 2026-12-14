@@ -92,6 +92,13 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Passing|Speed")
 	float CrossMaxLoftZ = 820.0f;
 
+	/** Distância do espaço à frente do receptor na enfiada (carga mínima/máxima). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Passing|Through")
+	float ThroughLeadMinCm = 350.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Passing|Through")
+	float ThroughLeadMaxCm = 1000.0f;
+
 private:
 	UPROPERTY(Replicated)
 	bool bIsCharging = false;

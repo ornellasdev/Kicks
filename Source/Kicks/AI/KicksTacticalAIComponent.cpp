@@ -38,6 +38,16 @@ void UKicksTacticalAIComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 		return;
 	}
 
+	// Assistência de recepção: vale para a IA e para o humano que não está mexendo o analógico.
+	if (Athlete->HasIncomingPass() && !Athlete->IsGoalkeeper() && !Athlete->IsSentOff()
+		&& (!Athlete->IsHumanControlled() || !Athlete->IsHumanMoveInputActive()))
+	{
+		if (RunToIncomingPass(Athlete))
+		{
+			return;
+		}
+	}
+
 	if (Athlete->IsHumanControlled() || Athlete->IsGoalkeeper() || Athlete->IsSentOff())
 	{
 		if (ActiveRunCommand != EKicksAIRunCommand::None)
@@ -261,4 +271,49 @@ FVector UKicksTacticalAIComponent::ComputeRunCommandTarget(
 	}
 
 	return TeamManager->ComputeTacticalWorldPosition(FMath::Max(1, Athlete->GetFormationSlotIndex()), BallLoc, true);
+}
+
+bool UKicksTacticalAIComponent::RunToIncomingPass(AKicksAthleteCharacter* Athlete)
+{
+	AKicksBall* MatchBall = ResolveMatchBall();
+	if (!MatchBall)
+	{
+		return false;
+	}
+
+	// Alguém dominou (interceptação ou o próprio receptor): acabou a assistência.
+	if (const AKicksAthleteCharacter* Holder = MatchBall->GetCurrentControllerAthlete())
+	{
+		if (Holder != Athlete)
+		{
+			Athlete->ClearIncomingPass();
+		}
+		return false;
+	}
+
+	const FVector AthleteLoc = Athlete->GetActorLocation();
+	const FVector BallLoc = MatchBall->GetActorLocation();
+	const FVector BallVel = MatchBall->GetBallVelocity();
+
+	// Longe: corre para o ponto do passe. Perto: vai de encontro à bola, um pouco à frente da trajetória.
+	FVector Target = Athlete->GetIncomingPassTarget();
+	const float DistToBall = FVector::Dist2D(AthleteLoc, BallLoc);
+	if (DistToBall < ReceptionMeetBallDistanceCm)
+	{
+		Target = BallLoc + FVector(BallVel.X, BallVel.Y, 0.0f) * 0.12f;
+	}
+
+	const FVector ToTarget(Target.X - AthleteLoc.X, Target.Y - AthleteLoc.Y, 0.0f);
+	const float Dist = ToTarget.Size();
+	if (Dist <= 45.0f)
+	{
+		Athlete->ApplyMoveIntent(FVector2D::ZeroVector);
+		Athlete->SetSprintIntent(false);
+		return true;
+	}
+
+	const FVector Dir = ToTarget / Dist;
+	Athlete->ApplyMoveIntent(FVector2D(Dir.X, Dir.Y));
+	Athlete->SetSprintIntent(Athlete->IsIncomingThroughBall() || Dist > 450.0f);
+	return true;
 }

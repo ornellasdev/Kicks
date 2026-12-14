@@ -226,6 +226,14 @@ void UKicksPassingComponent::ExecutePass(const FKicksPassRequest& Request)
 
 	const FVector LaunchVelocity = (FinalDir * HorizontalSpeed) + FVector(0.0f, 0.0f, LoftSpeedZ);
 	MatchBall->ApplyKickImpulse(LaunchVelocity, SpinRad, Athlete, 0.22f, true);
+
+	// Assistência de recepção: o receptor (IA ou humano sem mexer o analógico) vai ao encontro da bola.
+	if (Receiver)
+	{
+		const float TravelSec = Range / FMath::Max(HorizontalSpeed, 1.f) * 1.8f;
+		Receiver->SetIncomingPass(Target, GetWorld()->GetTimeSeconds() + FMath::Clamp(TravelSec + 0.8f, 1.0f, 4.0f),
+			Request.PassType == EKicksPassType::Through);
+	}
 	UE_LOG(LogKicks, Log, TEXT("Passe %s carga=%.2f velocidade=%.0f cm/s alvo=%s distância=%.0f cm"),
 		*UEnum::GetValueAsString(Request.PassType), Power01, HorizontalSpeed, *GetNameSafe(Receiver), Range);
 	Multicast_OnPassExecuted(Request.PassType, Request.Power01);
@@ -308,7 +316,9 @@ FVector UKicksPassingComponent::FindPassTarget(
 		const FVector TargetPoint = Candidate->GetActorLocation();
 		const FVector ToTargetXY(TargetPoint.X - BallLocation.X, TargetPoint.Y - BallLocation.Y, 0.0f);
 		const float Dist = ToTargetXY.Size();
-		if (Dist < MinPassDistanceCm || Dist > FMath::Min(MaxPassDistanceCm, DesiredDistCm * 1.6f + 850.f))
+		// Toque curto ainda acha o companheiro a até ~22 m; a força só desempata entre candidatos.
+		const float MaxCandidateDist = FMath::Min(MaxPassDistanceCm, FMath::Max(DesiredDistCm * 1.6f + 850.f, bShort ? 2200.f : 2600.f));
+		if (Dist < MinPassDistanceCm || Dist > MaxCandidateDist)
 		{
 			continue;
 		}
@@ -343,8 +353,15 @@ FVector UKicksPassingComponent::FindPassTarget(
 	const float LeadTime = FMath::Clamp(Distance / 2000.f, 0.1f, 0.55f);
 	if (PassType == EKicksPassType::Through)
 	{
-		const FVector Run = Velocity.Size2D() > 150.f ? Velocity.GetSafeNormal2D() : ManualAimDir;
-		BestTargetPoint += Run * FMath::Lerp(100.f, 540.f, Power01);
+		// Enfiada: a bola vai para o espaço à frente do receptor, na direção do gol adversário,
+		// e o receptor arranca para ela (ver UKicksTacticalAIComponent / SetIncomingPass).
+		const FVector AttackDir(Passer->GetTeamSide() == EKicksTeamSide::Away ? -1.f : 1.f, 0.f, 0.f);
+		FVector Run = AttackDir * 0.6f + ManualAimDir * 0.4f;
+		if (Velocity.Size2D() > 150.f)
+		{
+			Run += Velocity.GetSafeNormal2D() * 0.5f;
+		}
+		BestTargetPoint += Run.GetSafeNormal2D() * FMath::Lerp(ThroughLeadMinCm, ThroughLeadMaxCm, Power01);
 	}
 	else
 	{

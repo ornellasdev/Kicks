@@ -80,6 +80,11 @@ void UKicksBallControlComponent::TickComponent(float DeltaTime, ELevelTick TickT
 		return;
 	}
 
+	if (DribbleTouchRemaining > 0.0f)
+	{
+		DribbleTouchRemaining = FMath::Max(0.0f, DribbleTouchRemaining - DeltaTime);
+	}
+
 	const auto* State = GetWorld()->GetGameState<AKicksGameState>();
 	if (State && State->GetMatchPhase() == EKicksMatchPhase::Kickoff) return;
 	AKicksBall* MatchBall = ResolveMatchBall();
@@ -197,7 +202,8 @@ void UKicksBallControlComponent::UpdateDribbleFollow(AKicksAthleteCharacter* Ath
 	const float CloseDribbleNorm = AttrComp ? AttrComp->GetNormalizedCloseDribbling() : 0.5f;
 	const bool bSprinting = MoveComp && MoveComp->IsSprinting();
 
-	const FVector DesiredDir = GetDesiredControlDirection(Athlete);
+	const bool bTouching = DribbleTouchRemaining > 0.0f && !DribbleTouchDir.IsNearlyZero();
+	const FVector DesiredDir = bTouching ? DribbleTouchDir : GetDesiredControlDirection(Athlete);
 	float LeadDistance = WalkDribbleLeadCm;
 
 	if (bIsShielding)
@@ -211,6 +217,10 @@ void UKicksBallControlComponent::UpdateDribbleFollow(AKicksAthleteCharacter* Ath
 	else
 	{
 		LeadDistance = WalkDribbleLeadCm * FMath::Lerp(1.08f, 0.88f, CloseDribbleNorm);
+	}
+	if (bTouching)
+	{
+		LeadDistance *= DribbleTouchLeadScale;
 	}
 
 	const FVector AthleteLoc = Athlete->GetActorLocation();

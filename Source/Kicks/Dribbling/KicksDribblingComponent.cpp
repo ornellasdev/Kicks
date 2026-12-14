@@ -5,6 +5,7 @@
 #include "Characters/KicksAttributeComponent.h"
 #include "Core/KicksGameState.h"
 #include "Engine/World.h"
+#include "Movement/KicksMovementComponent.h"
 #include "Movement/KicksStaminaComponent.h"
 
 UKicksDribblingComponent::UKicksDribblingComponent()
@@ -24,6 +25,11 @@ void UKicksDribblingComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 		{
 			ActiveSkillMove = EKicksSkillMoveType::None;
 		}
+	}
+
+	if (EvasionRemaining > 0.0f)
+	{
+		EvasionRemaining = FMath::Max(0.0f, EvasionRemaining - DeltaTime);
 	}
 
 	if (SkillCancelableRemaining > 0.0f)
@@ -276,113 +282,51 @@ void UKicksDribblingComponent::ExecuteSkillMove(EKicksSkillMoveType SkillType, f
 	const int32 StackCount = RecentSkillTimestamps.Num();
 	const bool bSpamPenalized = StackCount >= AntiSpamThresholdCount;
 	const float ExtraStacks = bSpamPenalized ? static_cast<float>(StackCount - AntiSpamThresholdCount + 1) : 0.0f;
-	const float SpamLossMult = 1.0f + (ExtraStacks * AntiSpamControlPenaltyPerStack);
+	// O spam custa stamina e tira a "finta" (sem janela de evasão), mas nunca isola a bola do pé.
+	const float SpamCostMult = 1.0f + (ExtraStacks * AntiSpamControlPenaltyPerStack);
 
 	// Custo de stamina por finta (anti-spam natural)
 	if (UKicksStaminaComponent* StaminaComp = Athlete->GetStaminaComponent())
 	{
-		StaminaComp->ConsumeBurstStamina(SkillStaminaInstantCost * SpamLossMult, SkillStaminaFatigueCost * SpamLossMult);
+		StaminaComp->ConsumeBurstStamina(SkillStaminaInstantCost * SpamCostMult, SkillStaminaFatigueCost * SpamCostMult);
 	}
 
-	const FVector Forward = Athlete->GetActorForwardVector().GetSafeNormal2D();
-	const FVector Right = Athlete->GetActorRightVector().GetSafeNormal2D() * SideSign;
+	const FKicksSkillMoveProfile Profile = GetSkillMoveProfile(SkillType, Athlete->GetActorForwardVector(), Athlete->GetActorRightVector(), SideSign);
+	const UKicksAttributeComponent* AttrComp = Athlete->GetAttributeComponent();
+	const float AgilityNorm = AttrComp ? AttrComp->GetNormalizedRunningAgility() : 0.5f;
 
-	FVector ImpulseDir = Forward;
-	float HorizontalSpeed = 520.0f;
-	float LiftZ = 0.0f;
-	float LockoutSec = 0.16f;
-
-	switch (SkillType)
+	if (Profile.bReleasesBall)
 	{
-	case EKicksSkillMoveType::BallRoll:
-		ImpulseDir = (Right * 0.85f + Forward * 0.35f).GetSafeNormal();
-		HorizontalSpeed = 420.0f;
-		LockoutSec = 0.14f;
-		break;
-
-	case EKicksSkillMoveType::BodyFeint:
-		ImpulseDir = (Forward * 0.72f + Right * 0.68f).GetSafeNormal();
-		HorizontalSpeed = 610.0f;
-		LockoutSec = 0.16f;
-		break;
-
-	case EKicksSkillMoveType::DragBack:
-		ImpulseDir = (-Forward * 0.85f + Right * 0.25f).GetSafeNormal();
-		HorizontalSpeed = 480.0f;
-		LockoutSec = 0.16f;
-		break;
-
-	case EKicksSkillMoveType::KnockOn:
-		ImpulseDir = Forward;
-		HorizontalSpeed = 1050.0f;
-		LockoutSec = 0.22f;
-		break;
-
-	case EKicksSkillMoveType::Stepover:
-		ImpulseDir = (Forward * 0.78f + Right * 0.62f).GetSafeNormal();
-		HorizontalSpeed = 690.0f;
-		LockoutSec = 0.18f;
-		break;
-
-	case EKicksSkillMoveType::HeelToHeel:
-		ImpulseDir = Forward;
-		HorizontalSpeed = 880.0f;
-		LockoutSec = 0.18f;
-		break;
-
-	case EKicksSkillMoveType::Roulette:
-		ImpulseDir = (Forward * 0.65f + Right * 0.75f).GetSafeNormal();
-		HorizontalSpeed = 590.0f;
-		LockoutSec = 0.20f;
-		break;
-
-	case EKicksSkillMoveType::LaCroqueta:
-		ImpulseDir = (Right * 0.90f + Forward * 0.44f).GetSafeNormal();
-		HorizontalSpeed = 620.0f;
-		LockoutSec = 0.15f;
-		break;
-
-	case EKicksSkillMoveType::FakeShotStop:
-		ImpulseDir = (Right * 0.70f + Forward * 0.20f).GetSafeNormal();
-		HorizontalSpeed = 300.0f;
-		LockoutSec = 0.12f;
-		break;
-
-	case EKicksSkillMoveType::Elastico:
-		ImpulseDir = (Forward * 0.68f - Right * 0.73f).GetSafeNormal();
-		HorizontalSpeed = 720.0f;
-		LockoutSec = 0.18f;
-		break;
-
-	case EKicksSkillMoveType::McGeadySpin:
-		ImpulseDir = Right;
-		HorizontalSpeed = 760.0f;
-		LockoutSec = 0.19f;
-		break;
-
-	case EKicksSkillMoveType::FlickUp:
-		ImpulseDir = Forward;
-		HorizontalSpeed = 360.0f;
-		LiftZ = 520.0f;
-		LockoutSec = 0.24f;
-		break;
-
-	default:
-		break;
+		// Arrancada (KnockOn) e chapéu (FlickUp): a bola sai do pé de propósito e o atleta corre atrás.
+		const FVector LaunchVelocity = Profile.BallDir * Profile.BallSpeed + FVector(0.0f, 0.0f, Profile.LiftZ);
+		if (UKicksBallControlComponent* BallControl = Athlete->GetBallControlComponent())
+		{
+			BallControl->ReleaseBallControl();
+		}
+		MatchBall->ApplyKickImpulse(LaunchVelocity, FVector::ZeroVector, Athlete, Profile.BallLockoutSec, true);
 	}
-
-	// Em caso de spam, a bola escapa mais longe do pé abrindo espaço para o defensor manual
-	const FVector LaunchVelocity = (ImpulseDir * HorizontalSpeed * SpamLossMult) + FVector(0.0f, 0.0f, LiftZ);
-
-	if (UKicksBallControlComponent* BallControl = Athlete->GetBallControlComponent())
+	else if (UKicksBallControlComponent* BallControl = Athlete->GetBallControlComponent())
 	{
-		BallControl->ReleaseBallControl();
+		// Finta com a bola colada: o corpo dá o passo e a bola acompanha, sem perder a posse.
+		const float LeadScale = bSpamPenalized ? Profile.LeadScale * 1.15f : Profile.LeadScale;
+		BallControl->ApplyDribbleTouch(Profile.BallDir, Profile.DurationSec, LeadScale);
 	}
 
-	MatchBall->ApplyKickImpulse(LaunchVelocity, FVector::ZeroVector, Athlete, LockoutSec, true);
+	if (!Profile.BodyDir.IsNearlyZero() && Profile.BodyBurstSpeed > 0.0f)
+	{
+		const float Burst = Profile.BodyBurstSpeed * FMath::Lerp(0.9f, 1.12f, AgilityNorm) * (bSpamPenalized ? 0.7f : 1.0f);
+		if (UKicksMovementComponent* MoveComp = Athlete->GetKicksMovement())
+		{
+			// Passo explosivo no chão (sem LaunchCharacter, que tiraria o atleta do modo Walking).
+			const FVector Step = Profile.BodyDir.GetSafeNormal2D() * Burst;
+			MoveComp->Velocity = FVector(Step.X, Step.Y, MoveComp->Velocity.Z);
+		}
+	}
 
+	// Janela em que o desarme do adversário erra a bola (a finta "deixou o marcador no chão").
+	EvasionRemaining = bSpamPenalized ? 0.0f : Profile.DurationSec + EvasionGraceSeconds;
 	ActiveSkillMove = SkillType;
-	SkillCooldownRemaining = SkillCooldownSeconds;
+	SkillCooldownRemaining = FMath::Max(SkillCooldownSeconds, Profile.DurationSec) * (bSpamPenalized ? 1.6f : 1.0f);
 	SkillCancelableRemaining = SkillCancelableWindowSeconds;
 
 	Multicast_OnSkillMoveExecuted(SkillType, bSpamPenalized);
@@ -434,4 +378,112 @@ UKicksDribblingComponent::ELocalStickDir UKicksDribblingComponent::ClassifyLocal
 	}
 
 	return (RightDot >= 0.0f) ? ELocalStickDir::Right : ELocalStickDir::Left;
+}
+
+FKicksSkillMoveProfile UKicksDribblingComponent::GetSkillMoveProfile(EKicksSkillMoveType SkillType, const FVector& ActorForward, const FVector& ActorRight, float SideSign)
+{
+	const FVector Forward = ActorForward.GetSafeNormal2D();
+	const FVector Right = ActorRight.GetSafeNormal2D() * (SideSign >= 0.0f ? 1.0f : -1.0f);
+
+	FKicksSkillMoveProfile P;
+	P.BallDir = Forward;
+	P.BodyDir = Forward;
+	switch (SkillType)
+	{
+	case EKicksSkillMoveType::BallRoll:
+		// Puxa a bola de lado com a sola.
+		P.BallDir = (Right * 0.9f + Forward * 0.25f).GetSafeNormal();
+		P.BodyDir = Right;
+		P.BodyBurstSpeed = 420.0f;
+		P.DurationSec = 0.32f;
+		P.LeadScale = 0.9f;
+		break;
+	case EKicksSkillMoveType::BodyFeint:
+		// Ameaça um lado e sai em diagonal.
+		P.BallDir = (Forward * 0.7f + Right * 0.7f).GetSafeNormal();
+		P.BodyDir = P.BallDir;
+		P.BodyBurstSpeed = 520.0f;
+		P.DurationSec = 0.30f;
+		P.LeadScale = 1.1f;
+		break;
+	case EKicksSkillMoveType::DragBack:
+		P.BallDir = (-Forward * 0.9f + Right * 0.2f).GetSafeNormal();
+		P.BodyDir = -Forward;
+		P.BodyBurstSpeed = 300.0f;
+		P.DurationSec = 0.34f;
+		P.LeadScale = 0.85f;
+		break;
+	case EKicksSkillMoveType::Stepover:
+		P.BallDir = (Forward * 0.75f + Right * 0.65f).GetSafeNormal();
+		P.BodyDir = P.BallDir;
+		P.BodyBurstSpeed = 560.0f;
+		P.DurationSec = 0.38f;
+		P.LeadScale = 1.15f;
+		break;
+	case EKicksSkillMoveType::HeelToHeel:
+		P.BallDir = Forward;
+		P.BodyDir = Forward;
+		P.BodyBurstSpeed = 600.0f;
+		P.DurationSec = 0.34f;
+		P.LeadScale = 1.3f;
+		break;
+	case EKicksSkillMoveType::Roulette:
+		P.BallDir = (Forward * 0.55f + Right * 0.85f).GetSafeNormal();
+		P.BodyDir = P.BallDir;
+		P.BodyBurstSpeed = 480.0f;
+		P.DurationSec = 0.45f;
+		P.LeadScale = 0.95f;
+		break;
+	case EKicksSkillMoveType::LaCroqueta:
+		P.BallDir = (Right * 0.95f + Forward * 0.3f).GetSafeNormal();
+		P.BodyDir = P.BallDir;
+		P.BodyBurstSpeed = 560.0f;
+		P.DurationSec = 0.28f;
+		P.LeadScale = 1.0f;
+		break;
+	case EKicksSkillMoveType::FakeShotStop:
+		P.BallDir = (Right * 0.7f + Forward * 0.2f).GetSafeNormal();
+		P.BodyDir = Right;
+		P.BodyBurstSpeed = 260.0f;
+		P.DurationSec = 0.30f;
+		P.LeadScale = 0.8f;
+		break;
+	case EKicksSkillMoveType::Elastico:
+		P.BallDir = (Forward * 0.65f - Right * 0.75f).GetSafeNormal();
+		P.BodyDir = P.BallDir;
+		P.BodyBurstSpeed = 620.0f;
+		P.DurationSec = 0.36f;
+		P.LeadScale = 1.2f;
+		break;
+	case EKicksSkillMoveType::McGeadySpin:
+		P.BallDir = Right;
+		P.BodyDir = Right;
+		P.BodyBurstSpeed = 600.0f;
+		P.DurationSec = 0.36f;
+		P.LeadScale = 1.2f;
+		break;
+	case EKicksSkillMoveType::KnockOn:
+		P.bReleasesBall = true;
+		P.BallDir = Forward;
+		P.BallSpeed = 980.0f;
+		P.BallLockoutSec = 0.12f;
+		P.BodyDir = Forward;
+		P.BodyBurstSpeed = 650.0f;
+		P.DurationSec = 0.30f;
+		break;
+	case EKicksSkillMoveType::FlickUp:
+		P.bReleasesBall = true;
+		P.BallDir = Forward;
+		P.BallSpeed = 330.0f;
+		P.LiftZ = 520.0f;
+		P.BallLockoutSec = 0.18f;
+		P.BodyDir = Forward;
+		P.BodyBurstSpeed = 200.0f;
+		P.DurationSec = 0.40f;
+		break;
+	default:
+		P.BodyBurstSpeed = 0.0f;
+		break;
+	}
+	return P;
 }
