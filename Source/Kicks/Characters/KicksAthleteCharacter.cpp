@@ -19,6 +19,7 @@
 #include "Defending/KicksDefendingComponent.h"
 #include "Dribbling/KicksDribblingComponent.h"
 #include "Engine/World.h"
+#include "TimerManager.h"
 #include "Goalkeeper/KicksGoalkeeperComponent.h"
 #include "Movement/KicksMovementComponent.h"
 #include "Movement/KicksStaminaComponent.h"
@@ -82,6 +83,17 @@ AKicksAthleteCharacter::AKicksAthleteCharacter(const FObjectInitializer& ObjectI
 	PassSound = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Audio/S_KicksPass.S_KicksPass")));
 	GoalkeeperSaveSound = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Audio/S_KicksSave.S_KicksSave")));
 	TackleSound = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Audio/S_KicksTackle.S_KicksTackle")));
+
+	const auto FootballClip = [](const TCHAR* Name)
+	{
+		return TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(FString::Printf(TEXT("/Game/Characters/Mannequins/Anims/Football/%s.%s"), Name, Name)));
+	};
+	DribbleSideSequence = FootballClip(TEXT("AS_KicksDribbleSide"));
+	DribbleDragBackSequence = FootballClip(TEXT("AS_KicksDribbleDragBack"));
+	DribbleStepoverSequence = FootballClip(TEXT("AS_KicksDribbleStepover"));
+	DribbleSpinSequence = FootballClip(TEXT("AS_KicksDribbleSpin"));
+	StumbleSequence = FootballClip(TEXT("AS_KicksStumble"));
+	FallSequence = FootballClip(TEXT("AS_KicksFall"));
 }
 
 void AKicksAthleteCharacter::BeginPlay()
@@ -224,7 +236,103 @@ void AKicksAthleteCharacter::Multicast_StartTackle_Implementation(EKicksTackleTy
 
 void AKicksAthleteCharacter::HandleSkillMoveExecutedFeedback(EKicksSkillMoveType SkillMove, bool bSpamPenalized)
 {
-	PlayActionFeedback(SkillMoveMontage, TSoftObjectPtr<USoundBase>());
+	if (SkillMoveMontage)
+	{
+		PlayActionFeedback(SkillMoveMontage, TSoftObjectPtr<USoundBase>());
+		return;
+	}
+
+	TSoftObjectPtr<UAnimSequence> Clip;
+	switch (SkillMove)
+	{
+	case EKicksSkillMoveType::DragBack:
+	case EKicksSkillMoveType::HeelToHeel:
+		Clip = DribbleDragBackSequence;
+		break;
+	case EKicksSkillMoveType::Stepover:
+	case EKicksSkillMoveType::Elastico:
+	case EKicksSkillMoveType::BodyFeint:
+		Clip = DribbleStepoverSequence;
+		break;
+	case EKicksSkillMoveType::Roulette:
+	case EKicksSkillMoveType::McGeadySpin:
+		Clip = DribbleSpinSequence;
+		break;
+	case EKicksSkillMoveType::KnockOn:
+	case EKicksSkillMoveType::FlickUp:
+		Clip = TSoftObjectPtr<UAnimSequence>(); // usa o gesto de passe (toque curto)
+		break;
+	default:
+		Clip = DribbleSideSequence;
+		break;
+	}
+
+	const FKicksSkillMoveProfile Profile = UKicksDribblingComponent::GetSkillMoveProfile(SkillMove, GetActorForwardVector(), GetActorRightVector(), 1.0f);
+	if (UAnimSequence* Sequence = Clip.LoadSynchronous())
+	{
+		PlayFootballAnimation(nullptr, Sequence, Sequence->GetPlayLength() / FMath::Max(Profile.DurationSec, 0.1f));
+	}
+	else
+	{
+		PlayActionFeedback(PassMontage, TSoftObjectPtr<USoundBase>());
+	}
+}
+
+void AKicksAthleteCharacter::ApplyContactStagger(const FVector& PushDir, float PushSpeed, float LockSeconds, bool bFall)
+{
+	if (!HasAuthority() || IsSentOff())
+	{
+		return;
+	}
+
+	if (UKicksMovementComponent* MoveComp = GetKicksMovement())
+	{
+		const FVector Push = PushDir.GetSafeNormal2D() * PushSpeed;
+		MoveComp->Velocity = FVector(Push.X, Push.Y, MoveComp->Velocity.Z);
+		MoveComp->SetMovementLocked(true);
+	}
+	CancelActionIntent();
+
+	StaggerRemainingSec = FMath::Max(StaggerRemainingSec, LockSeconds);
+	GetWorldTimerManager().SetTimer(StaggerTimerHandle, this, &AKicksAthleteCharacter::EndStagger, StaggerRemainingSec, false);
+	Multicast_PlayStagger(bFall, LockSeconds);
+}
+
+void AKicksAthleteCharacter::EndStagger()
+{
+	StaggerRemainingSec = 0.0f;
+	// Não destrava se o próprio atleta estiver no meio de um bote/carrinho.
+	if (DefendingComponent && DefendingComponent->IsDefendingActionBusy())
+	{
+		return;
+	}
+	if (UKicksMovementComponent* MoveComp = GetKicksMovement())
+	{
+		MoveComp->SetMovementLocked(false);
+	}
+}
+
+void AKicksAthleteCharacter::Multicast_PlayStagger_Implementation(bool bFall, float DurationSeconds)
+{
+	UAnimSequence* Sequence = (bFall ? FallSequence : StumbleSequence).LoadSynchronous();
+	if (Sequence)
+	{
+		PlayFootballAnimation(nullptr, Sequence, Sequence->GetPlayLength() / FMath::Max(DurationSeconds, 0.1f));
+	}
+	PlayActionFeedback(nullptr, TackleSound, bFall ? 1.0f : 0.6f);
+}
+
+void AKicksAthleteCharacter::SetIncomingPass(const FVector& TargetPoint, float ExpireTimeSeconds, bool bThroughBall)
+{
+	IncomingPassTarget = TargetPoint;
+	IncomingPassExpireTime = ExpireTimeSeconds;
+	bIncomingThroughBall = bThroughBall;
+}
+
+bool AKicksAthleteCharacter::HasIncomingPass() const
+{
+	const UWorld* World = GetWorld();
+	return World && IncomingPassExpireTime > World->GetTimeSeconds() && !HasBallControl();
 }
 
 void AKicksAthleteCharacter::UpdateKeeperStance(bool bReady)

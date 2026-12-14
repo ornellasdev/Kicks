@@ -51,11 +51,17 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|AI|Config")
 	float JockeyShadowDistanceCm = 320.0f;
 
+	/** Na recepção, abaixo desta distância o receptor vai de encontro à bola em vez de esperar no ponto. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|AI|Reception")
+	float ReceptionMeetBallDistanceCm = 420.0f;
+
 private:
 	EKicksAIRunCommand ActiveRunCommand = EKicksAIRunCommand::None;
 	float RunCommandTimerRemaining = 0.0f;
 
 	AKicksBall* ResolveMatchBall() const;
+	/** Move o receptor para o passe; retorna false quando a assistência não se aplica mais. */
+	bool RunToIncomingPass(AKicksAthleteCharacter* Athlete);
 	AKicksTeamManager* ResolveTeamManager(const AKicksAthleteCharacter* Athlete) const;
 	FVector ComputeRunCommandTarget(
 		const AKicksAthleteCharacter* Athlete,

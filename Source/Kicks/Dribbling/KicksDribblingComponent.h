@@ -8,6 +8,20 @@
 class AKicksAthleteCharacter;
 class AKicksBall;
 
+/** Como uma finta mexe a bola e o corpo (puro, testável). */
+struct FKicksSkillMoveProfile
+{
+	bool bReleasesBall = false;   // KnockOn/FlickUp soltam a bola; as demais mantêm a posse
+	FVector BallDir = FVector::ForwardVector;
+	float BallSpeed = 0.0f;       // só quando solta a bola
+	float LiftZ = 0.0f;
+	float BallLockoutSec = 0.15f;
+	FVector BodyDir = FVector::ForwardVector;
+	float BodyBurstSpeed = 0.0f;  // arrancada do corpo (cm/s)
+	float DurationSec = 0.3f;     // duração do toque guiado / da finta
+	float LeadScale = 1.0f;       // distância da bola ao pé durante o toque
+};
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnKicksSkillMoveExecuted, EKicksSkillMoveType, SkillMove, bool, bSpamPenalized);
 
 /**
@@ -46,6 +60,12 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Kicks|Dribbling")
 	bool IsPerformingSkillMove() const { return ActiveSkillMove != EKicksSkillMoveType::None; }
+
+	/** Durante a finta (sem spam), desarmes do adversário erram a bola, exceto colados e de frente. */
+	UFUNCTION(BlueprintPure, Category = "Kicks|Dribbling")
+	bool IsEvadingTackles() const { return EvasionRemaining > 0.0f; }
+
+	static FKicksSkillMoveProfile GetSkillMoveProfile(EKicksSkillMoveType SkillType, const FVector& ActorForward, const FVector& ActorRight, float SideSign);
 
 	UFUNCTION(BlueprintPure, Category = "Kicks|Dribbling")
 	EKicksSkillMoveType GetActiveSkillMove() const { return ActiveSkillMove; }
@@ -87,6 +107,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Dribbling|Input")
 	float ComboStepWindowSeconds = 0.35f;
 
+	/** Tempo extra de evasão depois que o toque da finta termina. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Dribbling|Timing")
+	float EvasionGraceSeconds = 0.12f;
+
 private:
 	enum class ELocalStickDir : uint8
 	{
@@ -101,6 +125,12 @@ private:
 	EKicksSkillMoveType ActiveSkillMove = EKicksSkillMoveType::None;
 	float SkillCooldownRemaining = 0.0f;
 	float SkillCancelableRemaining = 0.0f;
+	float EvasionRemaining = 0.0f;
+
+	/** Passo da finta sustentado por parte da duração: um único impulso era freado pelo atrito em ~0,1 s (passo de ~13 cm). */
+	FVector BurstVelocity = FVector::ZeroVector;
+	float BurstRemaining = 0.0f;
+	float BurstDuration = 0.0f;
 
 	ELocalStickDir PreviousStickDir = ELocalStickDir::None;
 	float PreviousStickSideSign = 1.0f;

@@ -1,6 +1,7 @@
 #include "Defending/KicksDefendingComponent.h"
 #include "Ball/KicksBall.h"
 #include "Ball/KicksBallControlComponent.h"
+#include "Dribbling/KicksDribblingComponent.h"
 #include "Characters/KicksAthleteCharacter.h"
 #include "Characters/KicksAttributeComponent.h"
 #include "Core/KicksGameState.h"
@@ -71,10 +72,12 @@ void UKicksDefendingComponent::PerformStandingTackle(bool bLunge)
 
 	const float EffectiveReach = bLunge ? FMath::Lerp(150.f, 175.f, TackleNorm) : StandTackleReachCm * FMath::Lerp(0.90f, 1.12f, TackleNorm);
 	const bool bWonBall = TryDispossessBall(Athlete, TackleDir, EffectiveReach, 680.0f, bLunge);
+	bool bFoul = false;
 	if (!bWonBall)
 	{
-		TryDetectFoulOnMissedTackle(Athlete, TackleDir, EKicksTackleType::Standing);
+		bFoul = TryDetectFoulOnMissedTackle(Athlete, TackleDir, EKicksTackleType::Standing);
 	}
+	ResolveTackleContact(Athlete, TackleDir, EKicksTackleType::Standing, bWonBall, bFoul);
 
 	const float Duration = bLunge ? 0.5f : StandTackleRecoverySec;
 	float RecoveryTime = Duration;
@@ -112,6 +115,7 @@ void UKicksDefendingComponent::PerformSlidingTackle()
 	Athlete->SetActorRotation(SlideDirection.Rotation());
 	bSlideWonBall = false;
 	bSlideCommittedFoul = false;
+	bSlideContactResolved = false;
 
 	DefendState = EKicksDefendState::SlidingTackle;
 	StateTimerRemaining = SlideDurationSec;
@@ -166,6 +170,10 @@ void UKicksDefendingComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 			{
 				TryDetectFoulOnMissedTackle(Athlete, SlideDirection, EKicksTackleType::Sliding);
 			}
+		}
+		if (!bSlideContactResolved)
+		{
+			bSlideContactResolved = ResolveTackleContact(Athlete, SlideDirection, EKicksTackleType::Sliding, bSlideWonBall, bSlideCommittedFoul);
 		}
 
 		StateTimerRemaining -= DeltaTime;
@@ -249,16 +257,27 @@ bool UKicksDefendingComponent::TryDispossessBall(
 		return false;
 	}
 
-	if (AKicksAthleteCharacter* CurrentOwner = MatchBall->GetCurrentControllerAthlete())
+	AKicksAthleteCharacter* PreviousCarrier = MatchBall->GetCurrentControllerAthlete();
+	if (AKicksAthleteCharacter* CurrentOwner = PreviousCarrier)
 	{
 		if (CurrentOwner->IsGoalkeeper() || CurrentOwner->GetTeamSide() == Defender->GetTeamSide())
 		{
 			return false;
 		}
+		// Finta em andamento: o desarme só pega se estiver colado e bem de frente para a bola.
+		if (const UKicksDribblingComponent* Dribbling = CurrentOwner->GetDribblingComponent())
+		{
+			if (Dribbling->IsEvadingTackles() && !(Dist2D <= EvadedTackleMaxDistCm && Alignment >= 0.9f))
+			{
+				return false;
+			}
+		}
 		if (UKicksBallControlComponent* OpponentControl = CurrentOwner->GetBallControlComponent())
 		{
 			OpponentControl->ReleaseBallControl();
 		}
+		// Sem isso o portador, ainda colado na bola, a dominava de novo no mesmo quadro e anulava o desarme.
+		MatchBall->LockOutDispossessed(CurrentOwner, DispossessedLockoutSec);
 	}
 
 	if (bClaim && Defender->GetBallControlComponent()->ClaimTackledBall(MatchBall))
@@ -266,12 +285,29 @@ bool UKicksDefendingComponent::TryDispossessBall(
 		return true;
 	}
 
-	const FVector CleanKnockDir = ToBallDir.IsNearlyZero() ? TackleDir : FMath::Lerp(TackleDir, ToBallDir, 0.5f).GetSafeNormal2D();
+	FVector CleanKnockDir = ToBallDir.IsNearlyZero() ? TackleDir : FMath::Lerp(TackleDir, ToBallDir, 0.5f).GetSafeNormal2D();
+	if (PreviousCarrier)
+	{
+		// De frente, o toque mandava a bola direto no corpo do portador, que a dominava de volta:
+		// desvia para o lado oposto ao do portador, um pouco para trás do defensor.
+		const FVector ToCarrier(PreviousCarrier->GetActorLocation().X - BallLoc.X, PreviousCarrier->GetActorLocation().Y - BallLoc.Y, 0.0f);
+		const float CarrierDist = ToCarrier.Size();
+		if (CarrierDist < 140.0f && (CarrierDist < 1.0f || FVector::DotProduct(CleanKnockDir, ToCarrier / CarrierDist) > 0.3f))
+		{
+			FVector Side = FVector::CrossProduct(FVector::UpVector, TackleDir).GetSafeNormal2D();
+			const float CarrierSide = FVector::DotProduct(Side, ToCarrier);
+			if (FMath::Abs(CarrierSide) > 5.0f ? CarrierSide > 0.0f : FMath::RandBool())
+			{
+				Side = -Side;
+			}
+			CleanKnockDir = (Side * 0.9f - TackleDir * 0.3f).GetSafeNormal2D();
+		}
+	}
 	MatchBall->ApplyKickImpulse(CleanKnockDir * KickImpulseSpeed, FVector::ZeroVector, Defender, 0.16f, true);
 	return true;
 }
 
-void UKicksDefendingComponent::TryDetectFoulOnMissedTackle(
+bool UKicksDefendingComponent::TryDetectFoulOnMissedTackle(
 	AKicksAthleteCharacter* Defender,
 	const FVector& TackleDir,
 	EKicksTackleType TackleType)
@@ -281,7 +317,7 @@ void UKicksDefendingComponent::TryDetectFoulOnMissedTackle(
 	AKicksRefereeManager* Referee = KicksGS ? KicksGS->GetRefereeManager() : nullptr;
 	if (!World || !Defender || !Referee || Defender->GetTeamSide() == EKicksTeamSide::None)
 	{
-		return;
+		return false;
 	}
 
 	TArray<AActor*> FoundAthletes;
@@ -311,9 +347,69 @@ void UKicksDefendingComponent::TryDetectFoulOnMissedTackle(
 				bSlideCommittedFoul = true;
 			}
 			Referee->RegisterFoul(Defender, Victim, TackleType, Victim->GetActorLocation());
-			return;
+			return true;
 		}
 	}
+	return false;
+}
+
+bool UKicksDefendingComponent::ResolveTackleContact(
+	AKicksAthleteCharacter* Defender,
+	const FVector& TackleDir,
+	EKicksTackleType TackleType,
+	bool bWonBall,
+	bool bFoul)
+{
+	const UWorld* World = GetWorld();
+	if (!World || !Defender)
+	{
+		return false;
+	}
+
+	const bool bSliding = TackleType == EKicksTackleType::Sliding;
+	const float ContactRadius = bSliding ? SlideContactRadiusCm : StandContactRadiusCm;
+	const FVector DefenderLoc = Defender->GetActorLocation();
+
+	TArray<AActor*> FoundAthletes;
+	UGameplayStatics::GetAllActorsOfClass(World, AKicksAthleteCharacter::StaticClass(), FoundAthletes);
+	for (AActor* Actor : FoundAthletes)
+	{
+		AKicksAthleteCharacter* Victim = Cast<AKicksAthleteCharacter>(Actor);
+		if (!Victim || Victim == Defender || Victim->IsSentOff() || Victim->IsHidden()
+			|| Victim->GetTeamSide() == Defender->GetTeamSide() || Victim->IsGoalkeeper())
+		{
+			continue;
+		}
+
+		const FVector ToVictim(Victim->GetActorLocation().X - DefenderLoc.X, Victim->GetActorLocation().Y - DefenderLoc.Y, 0.0f);
+		const float Dist = ToVictim.Size();
+		if (Dist > ContactRadius || (Dist > 20.0f && FVector::DotProduct(TackleDir, ToVictim / Dist) < 0.15f))
+		{
+			continue;
+		}
+
+		const FVector PushDir = (TackleDir + (Dist > 1.0f ? ToVictim / Dist : TackleDir)).GetSafeNormal2D();
+
+		// Bote/carrinho que pega o corpo e não a bola: a bola espirra do pé do portador.
+		if (!bWonBall && Victim->HasBallControl())
+		{
+			if (AKicksBall* Ball = ResolveMatchBall())
+			{
+				Victim->GetBallControlComponent()->ReleaseBallControl();
+				const FVector Side = FVector::CrossProduct(FVector::UpVector, PushDir) * (FMath::RandBool() ? 1.0f : -1.0f);
+				Ball->ApplyKickImpulse((PushDir * 0.6f + Side * 0.8f).GetSafeNormal2D() * LooseBallPopSpeed, FVector::ZeroVector, Victim, 0.25f, true);
+			}
+		}
+
+		const bool bFall = bFoul || (bSliding && !bWonBall);
+		const float PushSpeed = bSliding ? SlideContactPushSpeed : StandContactPushSpeed;
+		const float LockSeconds = bFall ? ContactFallSeconds : ContactStumbleSeconds;
+		Victim->ApplyContactStagger(PushDir, PushSpeed, LockSeconds, bFall);
+		UE_LOG(LogTemp, Verbose, TEXT("Contato de %s em %s (queda=%d, ganhou bola=%d)"),
+			*Defender->GetName(), *Victim->GetName(), bFall ? 1 : 0, bWonBall ? 1 : 0);
+		return true;
+	}
+	return false;
 }
 
 void UKicksDefendingComponent::UpdateJockeyFacing(AKicksAthleteCharacter* Athlete, float DeltaTime) const

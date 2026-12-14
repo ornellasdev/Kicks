@@ -38,6 +38,15 @@ public:
 	void ReleaseBallControl();
 	bool ClaimTackledBall(AKicksBall* Ball);
 
+	/**
+	 * Toque de drible: durante Duration a bola é conduzida na direção TouchDir (e mais longe do pé, LeadScale),
+	 * sem perder a posse. Usado pelas fintas do analógico direito.
+	 */
+	void ApplyDribbleTouch(const FVector& TouchDir, float Duration, float LeadScale);
+
+	/** Altura acima da qual a bola dominada é amortecida para o chão (peito/coxa). */
+	static float GetAerialTrapHeightCm() { return 38.0f; }
+
 protected:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|BallControl")
 	bool bHasBallControl = false;
@@ -69,8 +78,19 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|BallControl|Config")
 	float MaxControlledBallSpeed = 1150.0f;
 
+	/** Velocidade vertical mínima (para baixo) ao amortecer no peito/coxa uma bola dominada no alto. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|BallControl|Config")
+	float AerialTrapDropSpeed = 420.0f;
+
 private:
 	TWeakObjectPtr<AKicksBall> ControlledBall;
+
+	FVector DribbleTouchDir = FVector::ZeroVector;
+	float DribbleTouchRemaining = 0.0f;
+	float DribbleTouchLeadScale = 1.0f;
+
+	/** Velocidade vertical da bola dominada: puxa para o chão quando ela está acima do pé. */
+	float ComputeControlledVelZ(const AKicksAthleteCharacter* Athlete, const AKicksBall* Ball) const;
 
 	AKicksBall* ResolveMatchBall() const;
 	FVector GetDesiredControlDirection(const AKicksAthleteCharacter* Athlete) const;

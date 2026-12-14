@@ -82,6 +82,54 @@ CLIPS["AS_KicksCatch"] = [
     (44, *REST, 0, 0, 0),
 ]
 
+# Dribble touches: short in-place clips; gameplay supplies the body burst.
+CLIPS["AS_KicksDribbleSide"] = [
+    (0, *REST),
+    (6, 2, 90, 8, 18, 4, 14, -10, 11, 9, 10, -10, 26),
+    (12, 4, 88, 10, 30, 16, 10, -4, 11, 9, 16, -18, 32),
+    (18, 2, 90, 7, 12, 0, 9, 0, 11, 9, 6, -8, 20),
+    (24, *REST),
+]
+CLIPS["AS_KicksDribbleDragBack"] = [
+    (0, *REST),
+    (5, -2, 91, 4, 0, 12, 20, 10, 11, 9, 8, 8, 20),
+    (11, -6, 90, -4, 0, -28, 16, -6, 11, 9, -6, 12, 26),
+    (17, -4, 92, 4, 0, -30, 10, 0, 11, 9, 0, 6, 18),
+    (24, *REST),
+]
+CLIPS["AS_KicksDribbleStepover"] = [
+    (0, *REST),
+    (5, 2, 90, 8, -15, 4, 22, 0, 11, 9, 12, -12, 30),
+    (10, 4, 88, 10, -30, 24, 34, 6, 11, 9, 18, -18, 38),
+    (15, 4, 87, 12, -10, 10, 12, 0, 11, 9, 10, -10, 30),
+    (20, 2, 90, 8, 18, -10, 9, 0, 11, 9, -10, 14, 28),
+    (26, *REST),
+]
+CLIPS["AS_KicksDribbleSpin"] = [
+    (0, *REST),
+    (7, 0, 89, 10, 35, -8, 14, 0, 11, 9, 10, -10, 30),
+    (14, 0, 87, 12, 70, 6, 18, 0, 11, 9, 16, -16, 40),
+    (21, 0, 89, 10, 35, -12, 10, 0, 11, 9, 8, -8, 30),
+    (28, *REST),
+]
+# Contact reactions: a stumble keeps the feet, a fall banks to the ground.
+CLIPS["AS_KicksStumble"] = [
+    (0, *REST),
+    (5, 8, 86, 24, 0, -10, 12, 0, 20, 14, 30, 20, 45),
+    (11, 14, 80, 32, 8, 20, 10, 0, 28, 10, 40, 35, 60),
+    (18, 8, 86, 20, 4, 0, 9, 0, 18, 9, 20, 15, 40),
+    (28, *REST),
+]
+CLIPS["AS_KicksFall"] = [
+    (0, *REST, 0, 0, 0),
+    (6, 8, 82, 26, 0, -12, 14, 0, 20, 12, 35, 30, 50, 12, 0, 0),
+    (14, 4, 90, 14, 0, -20, 13, 0, 12, 10, 50, 45, 55, 58, -18, 0),
+    (22, 3, 91, 8, 0, -24, 12, 0, 9, 9, 40, 40, 50, 86, -50, 0),
+    (44, 3, 91, 8, 0, -24, 12, 0, 9, 9, 38, 38, 48, 86, -50, 0),
+    (56, -6, 64, 22, 0, -22, 10, 0, 22, 10, 20, 20, 32, 30, -6, 0),
+    (66, *REST, 0, 0, 0),
+]
+
 
 def axis(x, y, z, degrees):
     angle = math.radians(degrees) / 2
@@ -198,6 +246,9 @@ def bake():
     factory.set_editor_property('target_skeleton', IDLE.get_editor_property('skeleton'))
     factory.set_editor_property('preview_skeletal_mesh', ue.load_asset(BASE+'/Meshes/SKM_Manny_Simple'))
     for name, keys in CLIPS.items():
+        # Um último quadro ímpar a 60 Hz não reamostra em 30 Hz e derruba o editor (ensure/assert em AnimSequence).
+        if keys[-1][0] % 2:
+            raise ValueError(name + ': o último quadro precisa ser par')
         frames = [pose(sample(keys, i), name == "AS_KicksReady") for i in range(keys[-1][0]+1)]
         path = FOLDER+'/'+name
         if ue.EditorAssetLibrary.does_asset_exist(path):

@@ -405,6 +405,7 @@ void AKicksTeamPlayerController::Server_SetMoveIntent_Implementation(const FVect
 {
 	if (CanControlAthleteOnServer(ActiveAthlete))
 	{
+		ActiveAthlete->SetHumanMoveInputActive(!WorldMoveAxis.IsNearlyZero());
 		ActiveAthlete->ApplyMoveIntent(WorldMoveAxis);
 	}
 }

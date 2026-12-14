@@ -4,6 +4,11 @@ cd "$(dirname "$0")/.."
 source Tools/ue_linux.sh
 project="$PWD/Kicks.uproject"
 "$engine/Build/BatchFiles/Linux/Build.sh" KicksEditor Linux Development -Project="$project" -NoHotReloadFromIDE
+# O .so do editor linka mesmo com função declarada e não definida; o jogo só cai ("symbol lookup error") quando ela é chamada.
+missing="$(nm -D --undefined-only Binaries/Linux/libUnrealEditor-Kicks.so | c++filt | grep -E 'Kicks[A-Za-z]*::' || true)"
+if [ -n "$missing" ]; then
+    echo "Símbolos do Kicks declarados e não definidos:"; echo "$missing"; exit 1
+fi
 run_kicks_tests() {
     local suite="$1" log="$PWD/Saved/Logs/Tests-$1.log"
     shift

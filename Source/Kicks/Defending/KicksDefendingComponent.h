@@ -94,16 +94,50 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Config")
 	float FoulContactRadiusCm = 92.0f;
 
+	// --- Contato físico (bote, desarme e carrinho) ---
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Contact")
+	float StandContactRadiusCm = 105.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Contact")
+	float SlideContactRadiusCm = 120.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Contact")
+	float StandContactPushSpeed = 320.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Contact")
+	float SlideContactPushSpeed = 480.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Contact")
+	float ContactStumbleSeconds = 0.45f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Contact")
+	float ContactFallSeconds = 1.1f;
+
+	/** Velocidade da bola que espirra quando o bote pega o corpo e não a bola. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Contact")
+	float LooseBallPopSpeed = 520.0f;
+
+	/** Tempo em que o atleta desarmado não pode dominar a bola de volta. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Contact")
+	float DispossessedLockoutSec = 0.45f;
+
+	/** Durante uma finta, o desarme só acerta a bola a esta distância (e de frente). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Defending|Contact")
+	float EvadedTackleMaxDistCm = 70.0f;
+
 private:
 	float StateTimerRemaining = 0.0f;
 	FVector SlideDirection = FVector::ForwardVector;
 	bool bSlideWonBall = false;
 	bool bSlideCommittedFoul = false;
+	bool bSlideContactResolved = false;
 
 	AKicksBall* ResolveMatchBall() const;
 	FVector ResolveManualTackleDirection(const AKicksAthleteCharacter* Athlete) const;
 	bool TryDispossessBall(AKicksAthleteCharacter* Defender, const FVector& TackleDir, float MaxReachCm, float KickImpulseSpeed, bool bClaim = false);
-	void TryDetectFoulOnMissedTackle(AKicksAthleteCharacter* Defender, const FVector& TackleDir, EKicksTackleType TackleType);
+	bool TryDetectFoulOnMissedTackle(AKicksAthleteCharacter* Defender, const FVector& TackleDir, EKicksTackleType TackleType);
+	/** Aplica o contato físico no adversário atingido; retorna se houve contato. */
+	bool ResolveTackleContact(AKicksAthleteCharacter* Defender, const FVector& TackleDir, EKicksTackleType TackleType, bool bWonBall, bool bFoul);
 	void UpdateJockeyFacing(AKicksAthleteCharacter* Athlete, float DeltaTime) const;
 
 	UFUNCTION(NetMulticast, Unreliable)

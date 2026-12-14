@@ -174,6 +174,29 @@ public:
 	UFUNCTION(NetMulticast, Reliable)
 	void Multicast_StartSave(int32 Side);
 
+	/**
+	 * Contato físico de um desarme/bote/carrinho: empurra o atleta, trava o movimento por um instante
+	 * e toca a animação de desequilíbrio (bFall = queda, ex.: carrinho que pega o corpo). Só no servidor.
+	 */
+	void ApplyContactStagger(const FVector& PushDir, float PushSpeed, float LockSeconds, bool bFall);
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_PlayStagger(bool bFall, float DurationSeconds);
+
+	UFUNCTION(BlueprintPure, Category = "Kicks|Athlete")
+	bool IsStaggered() const { return StaggerRemainingSec > 0.0f; }
+
+	/** O jogador humano está segurando o analógico de movimento (usado pela assistência de recepção). */
+	void SetHumanMoveInputActive(bool bActive) { bHumanMoveInputActive = bActive; }
+	bool IsHumanMoveInputActive() const { return bHumanMoveInputActive; }
+
+	/** Passe a caminho deste atleta: alvo de recepção e se é em profundidade (corre para o espaço). */
+	void SetIncomingPass(const FVector& TargetPoint, float ExpireTimeSeconds, bool bThroughBall);
+	void ClearIncomingPass() { IncomingPassExpireTime = -1.0f; }
+	bool HasIncomingPass() const;
+	FVector GetIncomingPassTarget() const { return IncomingPassTarget; }
+	bool IsIncomingThroughBall() const { return bIncomingThroughBall; }
+
 	void UpdateKeeperStance(bool bReady);
 
 protected:
@@ -255,6 +278,25 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Animation")
 	TObjectPtr<UAnimMontage> SkillMoveMontage;
 
+	// Clipes de drible e desequilíbrio gerados por Tools/build_football_animations.py (carregados sob demanda).
+	UPROPERTY(EditDefaultsOnly, Category = "Kicks|Athlete|Animation")
+	TSoftObjectPtr<UAnimSequence> DribbleSideSequence;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Kicks|Athlete|Animation")
+	TSoftObjectPtr<UAnimSequence> DribbleDragBackSequence;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Kicks|Athlete|Animation")
+	TSoftObjectPtr<UAnimSequence> DribbleStepoverSequence;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Kicks|Athlete|Animation")
+	TSoftObjectPtr<UAnimSequence> DribbleSpinSequence;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Kicks|Athlete|Animation")
+	TSoftObjectPtr<UAnimSequence> StumbleSequence;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Kicks|Athlete|Animation")
+	TSoftObjectPtr<UAnimSequence> FallSequence;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Animation")
 	TObjectPtr<UAnimMontage> GoalkeeperSaveMontage;
 
@@ -292,6 +334,15 @@ protected:
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Athlete")
 	bool bIsHumanControlled = false;
+
+	float StaggerRemainingSec = 0.0f;
+	FTimerHandle StaggerTimerHandle;
+	void EndStagger();
+
+	bool bHumanMoveInputActive = false;
+	FVector IncomingPassTarget = FVector::ZeroVector;
+	float IncomingPassExpireTime = -1.0f;
+	bool bIncomingThroughBall = false;
 
 	UPROPERTY(EditAnywhere, Replicated, BlueprintReadOnly, Category = "Kicks|Athlete")
 	int32 FormationSlotIndex = -1;

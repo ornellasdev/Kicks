@@ -96,6 +96,15 @@ void AKicksBall::Tick(float DeltaTime)
 		}
 	}
 
+	if (DispossessedLockoutRemaining > 0.0f)
+	{
+		DispossessedLockoutRemaining = FMath::Max(0.0f, DispossessedLockoutRemaining - DeltaTime);
+		if (DispossessedLockoutRemaining <= 0.0f)
+		{
+			DispossessedAthlete.Reset();
+		}
+	}
+
 	ApplyAerodynamicsAndFriction(DeltaTime);
 }
 
@@ -187,7 +196,22 @@ bool AKicksBall::CanBeControlledBy(const AKicksAthleteCharacter* Athlete) const
 		return false;
 	}
 
+	if (DispossessedLockoutRemaining > 0.0f && DispossessedAthlete.Get() == Athlete)
+	{
+		return false;
+	}
+
 	return CurrentControllerAthlete == nullptr || CurrentControllerAthlete == Athlete;
+}
+
+void AKicksBall::LockOutDispossessed(AKicksAthleteCharacter* Athlete, float Seconds)
+{
+	if (!HasAuthority() || !Athlete || Seconds <= 0.0f)
+	{
+		return;
+	}
+	DispossessedAthlete = Athlete;
+	DispossessedLockoutRemaining = Seconds;
 }
 
 bool AKicksBall::IsGrounded() const
