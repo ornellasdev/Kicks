@@ -21,7 +21,6 @@ AKicksBall::AKicksBall()
 	CollisionSphere->InitSphereRadius(KicksPitchConstants::BallRadiusCm);
 	CollisionSphere->SetCollisionProfileName(TEXT("PhysicsActor"));
 	CollisionSphere->SetSimulatePhysics(true);
-	CollisionSphere->SetMassOverrideInKg(NAME_None, BallMassKg, true);
 	CollisionSphere->SetLinearDamping(0.12f);
 	CollisionSphere->SetAngularDamping(0.45f);
 	CollisionSphere->BodyInstance.bUseCCD = true;
@@ -40,6 +39,8 @@ void AKicksBall::BeginPlay()
 
 	if (CollisionSphere)
 	{
+		CollisionSphere->SetMassOverrideInKg(NAME_None, BallMassKg, true);
+		CollisionSphere->CanCharacterStepUpOn = ECB_No;
 		CollisionSphere->SetNotifyRigidBodyCollision(true);
 		CollisionSphere->OnComponentHit.AddUniqueDynamic(this, &AKicksBall::HandleBallHit);
 	}
@@ -110,16 +111,18 @@ void AKicksBall::ApplyKickImpulse(
 		return;
 	}
 
+	// O Chaos pode adormecer a bola durante a carga de um chute parado.
+	CollisionSphere->WakeRigidBody();
 	if (bResetExistingVelocity)
 	{
-		CollisionSphere->SetPhysicsLinearVelocity(LinearVelocityImpulse, false);
+		CollisionSphere->AddImpulse(LinearVelocityImpulse - GetBallVelocity(), NAME_None, true);
 	}
 	else
 	{
 		CollisionSphere->AddVelocityChangeImpulseAtLocation(LinearVelocityImpulse, GetActorLocation());
 	}
 
-	if (!AngularSpinRadPerSec.IsNearlyZero())
+	if (bResetExistingVelocity || !AngularSpinRadPerSec.IsNearlyZero())
 	{
 		CollisionSphere->SetPhysicsAngularVelocityInRadians(AngularSpinRadPerSec, false);
 	}
@@ -146,6 +149,10 @@ void AKicksBall::SetControlledVelocity(const FVector& TargetVelocity, AKicksAthl
 		return;
 	}
 
+	if (!CollisionSphere->RigidBodyIsAwake() && TargetVelocity.SizeSquared2D() > 1.f)
+	{
+		CollisionSphere->WakeRigidBody();
+	}
 	CollisionSphere->SetPhysicsLinearVelocity(TargetVelocity, false);
 
 	if (ControllerAthlete)

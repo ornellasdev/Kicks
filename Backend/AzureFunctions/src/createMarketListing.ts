@@ -1,12 +1,12 @@
+import { type PlayerRequest, resolvePlayerId } from "./lib/kicksDomain";
 import { app, HttpRequest, HttpResponseInit, InvocationContext } from "@azure/functions";
 import { createClient } from "@supabase/supabase-js";
 
-interface CreateListingRequest {
+interface CreateListingRequest extends PlayerRequest {
   playFabId?: string;
   athleteUuid?: string;
   priceKP?: number;
   durationHours?: number;
-  CallerEntityProfile?: { LineEntity?: { Id?: string } };
   FunctionArgument?: {
     playFabId?: string;
     athleteUuid?: string;
@@ -19,7 +19,7 @@ export async function createMarketListing(req: HttpRequest, context: InvocationC
   try {
     const body = (await req.json()) as CreateListingRequest;
     const args = body.FunctionArgument || {};
-    const playFabId = args.playFabId || body.playFabId || body.CallerEntityProfile?.LineEntity?.Id;
+    const playFabId = resolvePlayerId(body, body.playFabId);
     const athleteUuid = args.athleteUuid || body.athleteUuid;
     const priceKP = Number(args.priceKP ?? body.priceKP ?? 0);
     const durationHours = Math.min(168, Math.max(1, Number(args.durationHours ?? body.durationHours ?? 24)));

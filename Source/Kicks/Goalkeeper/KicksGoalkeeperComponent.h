@@ -37,6 +37,9 @@ public:
 	void SetDefendedGoalLocation(const FVector& NewGoalCenter);
 
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Goalkeeper")
+	void SetManualControl(bool bEnabled);
+
+	UFUNCTION(BlueprintCallable, Category = "Kicks|Goalkeeper")
 	void SetManualMoveInput(const FVector2D& WorldMoveAxis);
 
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Goalkeeper")
@@ -56,13 +59,13 @@ protected:
 	EKicksGoalkeeperState GKState = EKicksGoalkeeperState::Idle;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Goalkeeper|Positioning")
-	float GoalLineDepthMinCm = 110.0f;
+	float GoalLineDepthMinCm = 95.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Goalkeeper|Positioning")
-	float GoalLineDepthMaxCm = 420.0f;
+	float GoalLineDepthMaxCm = 185.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Goalkeeper|Positioning")
-	float GoalWidthClampFactor = 0.45f;
+	float GoalWidthClampFactor = 0.22f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Goalkeeper|Saving")
 	float ShotDetectMinSpeedCmPerSec = 850.0f;
@@ -71,22 +74,22 @@ protected:
 	float MaxPredictionHorizonSec = 1.25f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Goalkeeper|Saving")
-	float MinDiveReachCm = 240.0f;
+	float MinDiveReachCm = 157.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Goalkeeper|Saving")
-	float MaxDiveReachCm = 335.0f;
+	float MaxDiveReachCm = 208.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Goalkeeper|Saving")
-	float SaveContactRadiusCm = 118.0f;
+	float SaveContactRadiusCm = 65.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Goalkeeper|Saving")
-	float RushSmotherRadiusCm = 128.0f;
+	float RushSmotherRadiusCm = 87.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Goalkeeper|Saving")
-	float MinReactionDelaySec = 0.06f;
+	float MinReactionDelaySec = 0.11f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Goalkeeper|Saving")
-	float MaxReactionDelaySec = 0.18f;
+	float MaxReactionDelaySec = 0.22f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Goalkeeper|Timing")
 	float DiveDurationSec = 0.48f;
@@ -136,10 +139,13 @@ private:
 	FVector CustomGoalCenter = FVector::ZeroVector;
 	FVector2D ManualMoveAxis = FVector2D::ZeroVector;
 	bool bWantsRushOut = false;
+	bool bManualControl = false;
 
 	float StateTimerRemaining = 0.0f;
 	float PendingReactionTimer = 0.0f;
 	bool bHasPendingDive = false;
+	bool bStanceEnabled = false;
+	static constexpr float MinLineClearance = 65.f;
 	FVector DiveTargetLocation = FVector::ZeroVector;
 	float SaveCooldownRemaining = 0.0f;
 

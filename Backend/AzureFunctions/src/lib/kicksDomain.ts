@@ -310,3 +310,20 @@ export function isArenaWeekendOpenUtc(utcDate: Date): boolean {
   if (day === 1) return hour < 9;
   return false;
 }
+
+// Direct calls require an Azure function key. In CloudScript, only the caller
+// profile identifies the player. FunctionArgument comes from the game client.
+export interface PlayerRequest {
+  CallerEntityProfile?: {
+    Lineage?: { MasterPlayerAccountId?: string };
+    Entity?: { Type?: string; Id?: string };
+  };
+  FunctionArgument?: unknown;
+}
+
+export function resolvePlayerId(body: PlayerRequest, directId?: string): string | undefined {
+  const profile = body.CallerEntityProfile;
+  if (!profile && body.FunctionArgument === undefined) return directId;
+  return profile?.Lineage?.MasterPlayerAccountId ||
+    (profile?.Entity?.Type === "master_player_account" ? profile.Entity.Id : undefined);
+}

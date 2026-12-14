@@ -1,11 +1,11 @@
+import { type PlayerRequest, resolvePlayerId } from "./lib/kicksDomain";
 import { app, HttpRequest, HttpResponseInit, InvocationContext } from "@azure/functions";
 import { createClient } from "@supabase/supabase-js";
 import { ArenaLeague, getArenaLeagueRule } from "./lib/kicksDomain";
 
-interface ArenaStatusRequest {
+interface ArenaStatusRequest extends PlayerRequest {
   playFabId?: string;
   eventWeekId?: string;
-  CallerEntityProfile?: { LineEntity?: { Id?: string } };
   FunctionArgument?: { playFabId?: string; eventWeekId?: string };
 }
 
@@ -13,7 +13,7 @@ export async function getKicksArenaStatus(req: HttpRequest, context: InvocationC
   try {
     const body = (await req.json()) as ArenaStatusRequest;
     const args = body.FunctionArgument || {};
-    const playFabId = args.playFabId || body.playFabId || body.CallerEntityProfile?.LineEntity?.Id;
+    const playFabId = resolvePlayerId(body, body.playFabId);
     const eventWeekId = args.eventWeekId || body.eventWeekId;
 
     if (!playFabId || !eventWeekId) {

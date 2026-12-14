@@ -57,10 +57,10 @@ protected:
 	float MaxEnergyCap = 100.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Stamina|Config")
-	float BaseSprintDrainPerSecond = 16.0f;
+	float BaseSprintDrainPerSecond = 5.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Stamina|Config")
-	float BaseFatigueDecayPerSecond = 1.25f;
+	float BaseFatigueDecayPerSecond = 0.18f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Stamina|Config")
 	float BaseSprintRegenPerSecond = 14.0f;

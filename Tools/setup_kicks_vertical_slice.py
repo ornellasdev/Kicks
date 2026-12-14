@@ -39,8 +39,11 @@ def add_mapping(
     key_name: str,
     negate: bool = False,
     swizzle_yxz: bool = False,
+    triggers: list | None = None,
 ) -> None:
-    mapping = imc.map_key(action, make_key(key_name))
+    # map_key() devolve uma CÓPIA do FEnhancedActionKeyMapping: alterar o retorno não grava no IMC.
+    # Por isso os modificadores/gatilhos são escritos de volta no array DefaultKeyMappings.Mappings.
+    imc.map_key(action, make_key(key_name))
     modifiers = []
     if swizzle_yxz:
         swizzle = unreal.InputModifierSwizzleAxis(imc)
@@ -49,8 +52,21 @@ def add_mapping(
     if negate:
         neg = unreal.InputModifierNegate(imc)
         modifiers.append(neg)
+    if modifiers or triggers:
+        set_last_mapping_extras(imc, modifiers, triggers)
+
+
+def set_last_mapping_extras(imc: unreal.InputMappingContext, modifiers: list, triggers: list | None) -> None:
+    data = imc.get_editor_property("default_key_mappings")
+    mappings = list(data.get_editor_property("mappings"))
+    last = mappings[-1]
     if modifiers:
-        mapping.set_editor_property("modifiers", modifiers)
+        last.set_editor_property("modifiers", modifiers)
+    if triggers:
+        last.set_editor_property("triggers", triggers)
+    mappings[-1] = last
+    data.set_editor_property("mappings", mappings)
+    imc.set_editor_property("default_key_mappings", data)
 
 
 def setup_enhanced_input() -> dict:
@@ -120,10 +136,9 @@ def setup_enhanced_input() -> dict:
             add_mapping(imc, actions[prop_name], k)
 
     # Cancelamento no gamepad (#10): LT + RT juntos (acorde com a ação de Sprint em RT).
-    cancel_mapping = imc.map_key(actions["CancelAction"], make_key("Gamepad_LeftTrigger"))
     chord = unreal.InputTriggerChordAction(imc)
     chord.set_editor_property("chord_action", actions["SprintAction"])
-    cancel_mapping.set_editor_property("triggers", [chord])
+    add_mapping(imc, actions["CancelAction"], "Gamepad_LeftTrigger", triggers=[chord])
 
     EDITOR_ASSET.save_loaded_asset(imc)
     unreal.log("KICKS Setup: Enhanced Input (16 UInputActions + IMC_KicksGlobal) salvo.")
@@ -254,6 +269,13 @@ def _audio_recipes():
         env = min(1.0, t * 40.0) * math.exp(-t * 9.0)
         return (rng.random() * 2.0 - 1.0) * 0.6 * env + 0.4 * math.sin(2 * math.pi * 110.0 * t) * math.exp(-t * 25.0)
 
+    def kickoff(t, rng, math):
+        # Single blown whistle, two resonances and a short breath tail.
+        tau = 2 * math.pi
+        phase = tau * (3090*t - 5.8*(1-math.exp(-45*t))) + 0.54*math.sin(tau*23*t)
+        env = min(1.0, t/0.025) * min(1.0, (0.64-t)/0.12)
+        return env * (math.sin(phase) + 0.46*math.sin(phase*1.064) + 0.07*rng.uniform(-1,1))
+
     def whistle(t, rng, math):
         vibrato = 1.0 + 0.012 * math.sin(2 * math.pi * 28.0 * t)
         gate = 1.0 if (t < 0.32 or 0.42 < t < 1.05) else 0.0
@@ -262,6 +284,7 @@ def _audio_recipes():
         return 0.45 * tone * env + 0.05 * (rng.random() * 2.0 - 1.0) * gate
 
     return {
+        "S_KicksKickoff": (0.64, kickoff),
         "S_KicksPass": (0.18, _thump(140.0, 30.0, 0.35, 140.0)),
         "S_KicksShot": (0.30, _thump(85.0, 22.0, 0.55, 90.0)),
         "S_KicksShotPerfect": (0.55, shot_perfect),
@@ -494,6 +517,22 @@ def spawn_box_mesh(
     return actor
 
 
+def add_center_marks(actor_subsys, material):
+    import math
+    segments, radius = 80, 915.0
+    length = 2 * (radius + 7) * math.tan(math.pi / segments)
+    for index in range(segments):
+        angle = math.tau * index / segments
+        line = spawn_box_mesh(actor_subsys, f"CenterArc_{index:02}",
+                              unreal.Vector(radius * math.cos(angle), radius * math.sin(angle), 0.5),
+                              unreal.Vector(0.14, length/100, 0.02), material)
+        line.set_actor_rotation(unreal.Rotator(yaw=math.degrees(angle)), False)
+        line.static_mesh_component.set_cast_shadow(False)
+    spot = spawn_box_mesh(actor_subsys, "CenterSpot", unreal.Vector(0, 0, 0.6),
+                          unreal.Vector(0.36, 0.36, 0.02), material, mesh_path="/Engine/BasicShapes/Cylinder")
+    spot.static_mesh_component.set_cast_shadow(False)
+
+
 def build_pitch_level(level_path: str, gamemode_bp: unreal.Blueprint, mats: dict) -> None:
     level_subsys = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     actor_subsys = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -601,6 +640,8 @@ def build_pitch_level(level_path: str, gamemode_bp: unreal.Blueprint, mats: dict
     spawn_box_mesh(actor_subsys, "Line_GoalHome", unreal.Vector(-5250.0, 0.0, 0.5), unreal.Vector(line_t, 68.0, 0.02), mats["lines"])
     spawn_box_mesh(actor_subsys, "Line_GoalAway", unreal.Vector(5250.0, 0.0, 0.5), unreal.Vector(line_t, 68.0, 0.02), mats["lines"])
     spawn_box_mesh(actor_subsys, "Line_Halfway", unreal.Vector(0.0, 0.0, 0.5), unreal.Vector(line_t, 68.0, 0.02), mats["lines"])
+
+    add_center_marks(actor_subsys, mats["lines"])
 
     # Grandes áreas (1650 x 4032 cm)
     for side_name, sign in [("Home", -1.0), ("Away", 1.0)]:

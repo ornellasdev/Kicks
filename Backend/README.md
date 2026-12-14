@@ -7,6 +7,7 @@ Esta pasta contém a infraestrutura server-side do **KICKS** descrita em [`Docs/
 ### Banco de Dados (`Supabase/migrations/`)
 - `001_kicks_global_registry.sql` — Schema do **Cartório Global de Atletas Únicos** (`public.athletes` com `UNIQUE (dna_hash)`), `public.market_listings`, `public.transfer_history`, RLS habilitado e funções SQL atômicas de compra/venda.
 - `002_kicks_arena_weekly.sql` — Schema do evento semanal **Kicks Arena** (`public.kicks_arena_player_profile`, `public.kicks_arena_weekly_runs` com `UNIQUE (event_week_id, playfab_id)`, `public.kicks_arena_matches`, índice parcial Top 500 da **PRO ARENA** e função atômica `record_kicks_arena_match_result`).
+- `003_backend_permissions.sql` restringe as operações de mercado e Arena à função `service_role`. Aplique as três migrações em ordem no Supabase.
 
 ### Azure Functions v4 (`AzureFunctions/`)
 - `package.json`, `tsconfig.json`, `host.json`, `local.settings.example.json` — Projeto TypeScript/Azure Functions v4 (`npm run typecheck`, `npm run build`, `npm test`).
@@ -24,10 +25,16 @@ Esta pasta contém a infraestrutura server-side do **KICKS** descrita em [`Docs/
 
 ## Comandos Locais
 
+Use Node.js 22.18 ou superior. Os testes de banco carregam as migrações em PostgreSQL local via PGlite e verificam permissões, transferências e a troca de semana.
+
+O servidor dedicado lê `KICKS_AZURE_FUNCTION_KEY` do ambiente para os dois relatórios de partida. Mantenha essa chave fora do cliente e do repositório. Configure `PlayFabTitleId` e `AzureFunctionBaseUrl` no ambiente da instalação. As chamadas por CloudScript identificam o jogador a partir do perfil do chamador. O endpoint de redistribuição exige os atributos completos em `stats`.
+
+
 ```bash
 cd Backend/AzureFunctions
-npm install
+npm ci
 npm run typecheck
+npm run build
 npm test
 ```
 

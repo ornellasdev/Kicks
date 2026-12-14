@@ -7,7 +7,7 @@
 
 ## 1. Diagnóstico
 
-O C++ cobre o roadmap até a `v1.4` (~14.500 linhas), compila no UE 5.9 Preview e o `L_KicksTraining` abre em PIE sem erros. Mesmo assim, o jogo **ainda não é jogável**: o jogador não vê o que está acontecendo, porque não há HUD, barra de força/Timing, animação nem som. Os 4 Automation Tests (`Kicks.*`) passam, mas testam só regras puras (Arena, Elo, Cap, compensação de Timing), não gameplay.
+O C++ cobre o roadmap até a `v1.4` (~14.500 linhas), compila no UE 5.9.0 Preview 2 e o `L_KicksTraining` abre em PIE sem erros. Mesmo assim, o jogo **ainda não é jogável**: o jogador não vê o que está acontecendo, porque não há HUD, barra de força/Timing, animação nem som. Os 4 Automation Tests (`Kicks.*`) passam, mas testam só regras puras (Arena, Elo, Cap, compensação de Timing), não gameplay.
 
 O 11v11 offline contra a CPU está mais longe: `UKicksTacticalAIComponent` só posiciona os atletas. A IA nunca passa, chuta, dribla nem pressiona, então o time adversário não ataca.
 

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { AthleteOutfieldStats } from "../src/lib/kicksDomain.ts";
 import {
+  resolvePlayerId,
   applyArenaMatchResult,
   calculateOutfieldCapPointsUsed,
   COMPETITIVE_OUTFIELD_CAP,
@@ -161,4 +162,13 @@ test("Market anti-inflation 5% fee preserves integer KP conservation", () => {
   assert.equal(result.feeKP, 50);
   assert.equal(result.netSellerKP, 950);
   assert.equal(result.feeKP + result.netSellerKP, result.grossPriceKP);
+});
+
+test("CloudScript uses the caller profile even when a different ID is submitted", () => {
+  const request = { FunctionArgument: { playFabId: "other" } };
+  assert.equal(resolvePlayerId(request, "other"), undefined);
+  assert.equal(resolvePlayerId({ ...request, CallerEntityProfile: {
+    Lineage: { MasterPlayerAccountId: "owner" }
+  } }, "other"), "owner");
+  assert.equal(resolvePlayerId({}, "direct"), "direct");
 });

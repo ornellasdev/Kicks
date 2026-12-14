@@ -36,6 +36,7 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Kicks|BallControl")
 	void ReleaseBallControl();
+	bool ClaimTackledBall(AKicksBall* Ball);
 
 protected:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|BallControl")

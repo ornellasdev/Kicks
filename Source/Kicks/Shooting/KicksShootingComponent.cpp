@@ -22,16 +22,31 @@ void UKicksShootingComponent::GetLifetimeReplicatedProps(TArray<FLifetimePropert
 	DOREPLIFETIME(UKicksShootingComponent, ShotState);
 }
 
+void UKicksShootingComponent::OnRep_ShotState()
+{
+	CurrentPower01 = 0.f;
+	WindUpRemaining = ShotState == EKicksShotState::WindUp ? ShotWindUpDurationSec : 0.f;
+}
+
 void UKicksShootingComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+
+	// O HUD também avança no cliente. Só o servidor muda a fase e aplica o chute.
+	const bool bAuthority = GetOwner() && GetOwner()->HasAuthority();
+
+	if (bAuthority && IsChargingOrWindingUp() && !CanStrike())
+	{
+		AbortShot();
+		return;
+	}
 
 	if (ShotState == EKicksShotState::Charging)
 	{
 		CurrentPower01 = FMath::Clamp(CurrentPower01 + (ChargeRatePerSecond * DeltaTime), 0.0f, 1.0f);
 		OnShotChargeChanged.Broadcast(CurrentPower01, true);
 
-		if (CurrentPower01 >= 1.0f)
+		if (bAuthority && CurrentPower01 >= 1.0f)
 		{
 			ReleaseShotCharge();
 		}
@@ -40,8 +55,8 @@ void UKicksShootingComponent::TickComponent(float DeltaTime, ELevelTick TickType
 
 	if (ShotState == EKicksShotState::WindUp)
 	{
-		WindUpRemaining -= DeltaTime;
-		if (WindUpRemaining <= 0.0f)
+		WindUpRemaining = FMath::Max(0.f, WindUpRemaining - DeltaTime);
+		if (bAuthority && WindUpRemaining <= 0.0f)
 		{
 			FKicksShotRequest Request;
 			Request.AimDirection = LockedAimDirection;
@@ -59,8 +74,22 @@ void UKicksShootingComponent::TickComponent(float DeltaTime, ELevelTick TickType
 	}
 }
 
+bool UKicksShootingComponent::CanStrike() const
+{
+	const auto* Athlete = Cast<AKicksAthleteCharacter>(GetOwner());
+	const auto* Ball = ResolveMatchBall();
+	if (!Athlete || !Athlete->HasAuthority() || !Athlete->HasBallControl() || !Ball || Ball->GetCurrentControllerAthlete() != Athlete)
+	{
+		return false;
+	}
+	const FVector Offset = Ball->GetActorLocation() - Athlete->GetActorLocation();
+	return Offset.Size2D() <= StrikeRadiusCm && FMath::Abs(Offset.Z) <= 125.f;
+}
+
 void UKicksShootingComponent::BeginShotCharge(EKicksShotType ShotType, float HalfRttCompensationSec)
 {
+	if (!CanStrike()) return;
+
 	if (ShotState == EKicksShotState::WindUp)
 	{
 		if (!bTimingAttempted)
@@ -90,11 +119,16 @@ void UKicksShootingComponent::ReleaseShotCharge()
 		return;
 	}
 
+	if (!CanStrike())
+	{
+		AbortShot();
+		return;
+	}
 	LockedPower01 = FMath::Clamp(CurrentPower01, 0.12f, 1.0f);
 	CurrentPower01 = 0.0f;
 	OnShotChargeChanged.Broadcast(LockedPower01, false);
 
-	const AKicksAthleteCharacter* Athlete = Cast<AKicksAthleteCharacter>(GetOwner());
+	AKicksAthleteCharacter* Athlete = Cast<AKicksAthleteCharacter>(GetOwner());
 	FVector AimDir = Athlete ? Athlete->GetLastMoveIntentWorld().GetSafeNormal2D() : FVector::ForwardVector;
 	if (AimDir.IsNearlyZero() && Athlete)
 	{
@@ -105,11 +139,17 @@ void UKicksShootingComponent::ReleaseShotCharge()
 		AimDir = FVector::ForwardVector;
 	}
 
-	LockedAimDirection = AimDir;
+	// Sem direção no analógico, use o canto oposto, não a última rotação do corpo.
+	LockedAimDirection = Athlete && Athlete->IsHumanControlled() && PendingShotType != EKicksShotType::Chip
+		? Athlete->GetLastMoveIntentWorld().GetSafeNormal2D() : AimDir;
 	WindUpRemaining = ShotWindUpDurationSec;
 	bTimingAttempted = false;
 	PendingTimingResult = EKicksTimingResult::None;
 	ShotState = EKicksShotState::WindUp;
+	if (Athlete && Athlete->HasAuthority())
+	{
+		Athlete->Multicast_SetShotWindUp(true, ShotWindUpDurationSec);
+	}
 }
 
 void UKicksShootingComponent::CancelShot()
@@ -124,6 +164,19 @@ void UKicksShootingComponent::CancelShot()
 		return;
 	}
 
+	AbortShot();
+}
+
+void UKicksShootingComponent::AbortShot()
+{
+	if (!IsChargingOrWindingUp()) return;
+	if (ShotState == EKicksShotState::WindUp)
+	{
+		if (auto* Athlete = Cast<AKicksAthleteCharacter>(GetOwner()); Athlete && Athlete->HasAuthority())
+		{
+			Athlete->Multicast_SetShotWindUp(false, 0.f);
+		}
+	}
 	ShotState = EKicksShotState::Idle;
 	CurrentPower01 = 0.0f;
 	LockedPower01 = 0.0f;
@@ -181,21 +234,21 @@ void UKicksShootingComponent::ExecuteShot(const FKicksShotRequest& Request)
 		return;
 	}
 
-	const FVector AthleteLoc = Athlete->GetActorLocation();
 	const FVector BallLoc = MatchBall->GetActorLocation();
-	const float Dist2D = FVector::Dist2D(AthleteLoc, BallLoc);
-	const float HeightDelta = FMath::Abs(BallLoc.Z - AthleteLoc.Z);
-
-	const bool bHasControl = Athlete->HasBallControl();
-	const bool bInStrikeRange = (Dist2D <= StrikeRadiusCm) && (HeightDelta <= 125.0f) && MatchBall->CanBeControlledBy(Athlete);
-	if (!bHasControl && !bInStrikeRange)
-	{
-		OnShotChargeChanged.Broadcast(0.0f, false);
-		return;
-	}
-
+	const bool bAssisted = Athlete->IsHumanControlled() && Request.ShotType != EKicksShotType::Chip;
+	const float AttackSign = Athlete->GetTeamSide() == EKicksTeamSide::Away ? -1.f : 1.f;
+	const float GoalX = AttackSign * KicksPitchConstants::HalfLengthCm;
 	FVector AimDir = Request.AimDirection.GetSafeNormal2D();
-	if (AimDir.IsNearlyZero())
+	float TargetY = 0.f;
+	if (bAssisted)
+	{
+		// O eixo lateral escolhe o canto mesmo em uma corrida diagonal ou de costas.
+		const float Side = FMath::Abs(AimDir.Y) > 0.15f ? FMath::Clamp(float(AimDir.Y) * 1.45f, -1.f, 1.f)
+			: (BallLoc.Y > 0.f ? -1.f : 1.f);
+		TargetY = Side * (Request.ShotType == EKicksShotType::Finesse ? 254.f : 204.f);
+		AimDir = (FVector(GoalX, TargetY, 0) - BallLoc).GetSafeNormal2D();
+	}
+	else if (AimDir.IsNearlyZero())
 	{
 		AimDir = Athlete->GetActorForwardVector().GetSafeNormal2D();
 	}
@@ -237,13 +290,26 @@ void UKicksShootingComponent::ExecuteShot(const FKicksShotRequest& Request)
 	}
 
 	const float AccuracySkill = FMath::Lerp(FinishingNorm, ComposureNorm, 0.35f);
-	float MaxErrorDeg = FMath::Lerp(MaxAimErrorDegWorstFinisher, MaxAimErrorDegBestFinisher, AccuracySkill)
+	const float MaxErrorDeg = FMath::Lerp(MaxAimErrorDegWorstFinisher, MaxAimErrorDegBestFinisher, AccuracySkill)
 		* FMath::Lerp(1.70f, 0.75f, PostureAlignment)
 		* FMath::Lerp(1.30f, 0.90f, WeakFootMult)
 		* TimingErrorMult;
 
-	const float YawErrorDeg = FMath::FRandRange(-MaxErrorDeg, MaxErrorDeg);
-	const FVector FinalDir = AimDir.RotateAngleAxis(YawErrorDeg, FVector::UpVector).GetSafeNormal2D();
+	// Limite a dispersão em centímetros na linha do gol em vez de amplificá-la com a distância.
+	float YawErrorDeg;
+	FVector FinalDir;
+	if (bAssisted)
+	{
+		const float Spread = FMath::Min(70.f * TimingErrorMult, MaxErrorDeg * 10.f);
+		TargetY += FMath::FRandRange(-Spread, Spread);
+		FinalDir = (FVector(GoalX, TargetY, 0) - BallLoc).GetSafeNormal2D();
+		YawErrorDeg = FMath::FindDeltaAngleDegrees(AimDir.Rotation().Yaw, FinalDir.Rotation().Yaw);
+	}
+	else
+	{
+		YawErrorDeg = FMath::FRandRange(-MaxErrorDeg, MaxErrorDeg);
+		FinalDir = AimDir.RotateAngleAxis(YawErrorDeg, FVector::UpVector).GetSafeNormal2D();
+	}
 
 	const float Power01 = FMath::Clamp(Request.Power01, 0.12f, 1.0f);
 	const float PowerAttrMult = FMath::Lerp(0.88f, 1.12f, ShotPowerNorm) * FMath::Lerp(0.85f, 1.0f, WeakFootMult);
@@ -284,6 +350,24 @@ void UKicksShootingComponent::ExecuteShot(const FKicksShotRequest& Request)
 		LoftSpeedZ = FMath::Lerp(StandardMinLoftZ, StandardMaxLoftZ, Power01);
 		break;
 	}
+	}
+
+	if (bAssisted)
+	{
+		const float Distance = FVector::Dist2D(BallLoc, FVector(GoalX, TargetY, 0));
+		const float Travel = Distance / FMath::Max(HorizontalSpeed, 1.f);
+		// Compensação parcial de queda e arrasto. A bola continua sujeita à física após sair do pé.
+		LoftSpeedZ = FMath::Clamp(0.55f * FMath::Abs(GetWorld()->GetGravityZ()) * Travel
+			+ (55.f + 74.f * Power01) / FMath::Max(Travel, 0.35f), 230.f, 585.f);
+		if (Request.ShotType == EKicksShotType::Finesse)
+		{
+			// Limite o arco e aponte inicialmente para dentro, compensando a curva de Magnus.
+			const float AirTime = FMath::Min(Travel, 1.05f);
+			const float Spin = FMath::Min(float(FMath::Abs(SpinRad.Z)) * 0.22f, 7.5f);
+			SpinRad.Z = FMath::Sign(AttackSign * TargetY) * Spin;
+			const float Bend = MatchBall->GetMagnusCoefficient() * SpinRad.Z * AirTime * 0.49f;
+			FinalDir = FinalDir.RotateAngleAxis(-FMath::RadiansToDegrees(Bend), FVector::UpVector);
+		}
 	}
 
 	if (UKicksBallControlComponent* BallControl = Athlete->GetBallControlComponent())

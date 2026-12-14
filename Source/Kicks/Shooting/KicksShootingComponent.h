@@ -37,6 +37,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Shooting")
 	void CancelShot();
 
+	void AbortShot();
+
 	UFUNCTION(BlueprintPure, Category = "Kicks|Shooting")
 	EKicksShotState GetShotState() const { return ShotState; }
 
@@ -168,10 +170,13 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Shooting|Profiles")
 	float ChipBackspinRad = 22.0f;
 
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Shooting")
+	UPROPERTY(ReplicatedUsing = OnRep_ShotState, BlueprintReadOnly, Category = "Kicks|Shooting")
 	EKicksShotState ShotState = EKicksShotState::Idle;
 
 private:
+	UFUNCTION()
+	void OnRep_ShotState();
+
 	EKicksShotType PendingShotType = EKicksShotType::Standard;
 	EKicksTimingResult PendingTimingResult = EKicksTimingResult::None;
 
@@ -181,6 +186,7 @@ private:
 	bool bTimingAttempted = false;
 	FVector LockedAimDirection = FVector::ForwardVector;
 
+	bool CanStrike() const;
 	void EvaluateSecondTapTiming(float HalfRttCompensationSec);
 	void ExecuteShot(const FKicksShotRequest& Request);
 	AKicksBall* ResolveMatchBall() const;

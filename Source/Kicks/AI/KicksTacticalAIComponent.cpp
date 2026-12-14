@@ -4,6 +4,8 @@
 #include "Core/KicksGameState.h"
 #include "Engine/World.h"
 #include "Movement/KicksStaminaComponent.h"
+#include "Passing/KicksPassingComponent.h"
+#include "Shooting/KicksShootingComponent.h"
 #include "Tactics/KicksTeamManager.h"
 
 UKicksTacticalAIComponent::UKicksTacticalAIComponent()
@@ -36,7 +38,7 @@ void UKicksTacticalAIComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 		return;
 	}
 
-	if (Athlete->IsHumanControlled() || Athlete->IsGoalkeeper())
+	if (Athlete->IsHumanControlled() || Athlete->IsGoalkeeper() || Athlete->IsSentOff())
 	{
 		if (ActiveRunCommand != EKicksAIRunCommand::None)
 		{
@@ -61,13 +63,73 @@ void UKicksTacticalAIComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 		return;
 	}
 
+	const auto* State = GetWorld()->GetGameState<AKicksGameState>();
+	if (!State || State->GetMatchPhase() != EKicksMatchPhase::Playing)
+	{
+		Athlete->SetSprintIntent(false);
+		return;
+	}
+
 	const FVector BallLoc = MatchBall->GetActorLocation();
 	const bool bTeamHasPossession = TeamManager->DoesTeamHavePossession(MatchBall);
 
 	FVector TargetLocation = FVector::ZeroVector;
 	bool bIsManualSprintCommand = false;
 
-	if (ActiveRunCommand != EKicksAIRunCommand::None)
+	const auto* Carrier = MatchBall->GetCurrentControllerAthlete();
+	const bool bKeeperHolding = Carrier && Carrier->IsGoalkeeper();
+	const bool bContestBall = !bKeeperHolding && (!Carrier || !bTeamHasPossession)
+		&& TeamManager->FindClosestOutfieldAthleteToPoint(BallLoc, nullptr) == Athlete;
+	if (Carrier == Athlete)
+	{
+		const float Sign = Athlete->GetTeamSide() == EKicksTeamSide::Home ? 1.f : -1.f;
+		TargetLocation = FVector(Sign * KicksPitchConstants::HalfLengthCm, 0, 0);
+		const FVector ToGoal = TargetLocation - Athlete->GetActorLocation();
+		const bool bCanShoot = ToGoal.Size2D() < 1850.f && FMath::Abs(ToGoal.Y) < 1050.f;
+		auto* Shot = Athlete->GetShootingComponent();
+		auto* Pass = Athlete->GetPassingComponent();
+		if (bCanShoot || Shot->IsChargingOrWindingUp())
+		{
+			Pass->CancelPassCharge();
+			if (!Shot->IsChargingOrWindingUp())
+			{
+				Athlete->BeginShotIntent(EKicksShotType::Standard);
+			}
+			else if (Shot->GetCurrentShotPower() >= 0.55f)
+			{
+				Athlete->ReleaseShotIntent();
+			}
+		}
+		else
+		{
+			// Procura um companheiro à frente com espaço para receber.
+			const auto* Opponents = State->GetTeamManager(Sign > 0 ? EKicksTeamSide::Away : EKicksTeamSide::Home);
+			float BestGain = 600.f;
+			for (const auto* Mate : TeamManager->GetRoster())
+			{
+				if (!Mate || Mate->IsGoalkeeper() || Mate->IsSentOff()) continue;
+				const FVector Offset = Mate->GetActorLocation() - Athlete->GetActorLocation();
+				const float Gain = Offset.X * Sign;
+				if (Gain <= BestGain || Offset.Size2D() > 2100.f) continue;
+				const auto* Marker = Opponents ? Opponents->FindClosestOutfieldAthleteToPoint(Mate->GetActorLocation(), nullptr) : nullptr;
+				if (Marker && FVector::Dist2D(Marker->GetActorLocation(), Mate->GetActorLocation()) < 350.f) continue;
+				TargetLocation = Mate->GetActorLocation();
+				BestGain = Gain;
+			}
+			if (BestGain > 600.f)
+			{
+				if (!Pass->IsChargingPass()) Athlete->BeginPassIntent(EKicksPassType::Short);
+				else if (Pass->GetCurrentPassPower() >= 0.6f) Athlete->ReleasePassIntent();
+			}
+			else if (Pass->IsChargingPass()) Pass->CancelPassCharge();
+		}
+	}
+	else if (bContestBall)
+	{
+		TargetLocation = BallLoc;
+		bIsManualSprintCommand = true;
+	}
+	else if (ActiveRunCommand != EKicksAIRunCommand::None)
 	{
 		TargetLocation = ComputeRunCommandTarget(Athlete, TeamManager, MatchBall);
 		bIsManualSprintCommand = (ActiveRunCommand == EKicksAIRunCommand::TriggerRunInBehind);
@@ -97,19 +159,30 @@ void UKicksTacticalAIComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 	}
 
 	const FVector AthleteLoc = Athlete->GetActorLocation();
+	// Abre o corredor de reposição enquanto a bola está nas mãos do goleiro.
+	if (bKeeperHolding)
+	{
+		const FVector KeeperLoc = Carrier->GetActorLocation();
+		const float Sign = Carrier->GetTeamSide() == EKicksTeamSide::Home ? 1.f : -1.f;
+		if (FVector::Dist2D(AthleteLoc, KeeperLoc) < 500.f || FVector::Dist2D(TargetLocation, KeeperLoc) < 500.f)
+		{
+			const float Side = AthleteLoc.Y >= KeeperLoc.Y ? 1.f : -1.f;
+			TargetLocation = KeeperLoc + FVector(Sign * 370.f, Side * 520.f, 0.f);
+		}
+	}
 	const FVector ToTargetXY(TargetLocation.X - AthleteLoc.X, TargetLocation.Y - AthleteLoc.Y, 0.0f);
 	const float DistToTarget = ToTargetXY.Size();
 
 	// Contenção espacial sem desarme automático quando próximo ao portador adversário
 	const AKicksAthleteCharacter* BallOwner = MatchBall->GetCurrentControllerAthlete();
-	const bool bShadowOpponentCarrier = !bTeamHasPossession
+	const bool bShadowOpponentCarrier = !bKeeperHolding && !bTeamHasPossession
 		&& BallOwner
 		&& BallOwner->GetTeamSide() != Athlete->GetTeamSide()
 		&& FVector::Dist2D(AthleteLoc, BallLoc) <= JockeyShadowDistanceCm;
 
 	Athlete->SetJockeyIntent(bShadowOpponentCarrier);
 
-	if (DistToTarget <= AnchorArrivalToleranceCm)
+	if (DistToTarget <= (bContestBall ? 65.f : AnchorArrivalToleranceCm))
 	{
 		Athlete->ApplyMoveIntent(FVector2D::ZeroVector);
 		Athlete->SetSprintIntent(false);

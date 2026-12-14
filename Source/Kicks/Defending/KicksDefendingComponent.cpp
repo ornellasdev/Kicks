@@ -38,7 +38,7 @@ void UKicksDefendingComponent::SetJockeying(bool bNewJockeying)
 	}
 }
 
-void UKicksDefendingComponent::PerformStandingTackle()
+void UKicksDefendingComponent::PerformStandingTackle(bool bLunge)
 {
 	AKicksAthleteCharacter* Athlete = Cast<AKicksAthleteCharacter>(GetOwner());
 	if (!Athlete || !Athlete->HasAuthority() || DefendState != EKicksDefendState::Idle || Athlete->HasBallControl())
@@ -51,21 +51,33 @@ void UKicksDefendingComponent::PerformStandingTackle()
 		StaminaComp->ConsumeBurstStamina(StandTackleStaminaCost, StandTackleFatigueCost);
 	}
 
-	const FVector TackleDir = ResolveManualTackleDirection(Athlete);
+	FVector TackleDir = ResolveManualTackleDirection(Athlete);
+	if (bLunge)
+	{
+		if (auto* Ball = ResolveMatchBall())
+		{
+			const FVector ToBall = (Ball->GetActorLocation() - Athlete->GetActorLocation()).GetSafeNormal2D();
+			if (!ToBall.IsNearlyZero() && (bIsJockeying || FVector::DotProduct(ToBall, TackleDir) > 0.f))
+			{
+				TackleDir = ToBall;
+			}
+		}
+	}
 	Athlete->SetActorRotation(TackleDir.Rotation());
 
 	const UKicksAttributeComponent* AttrComp = Athlete->GetAttributeComponent();
 	const float TackleNorm = AttrComp ? AttrComp->GetNormalizedStandingTackle() : 0.5f;
 	const bool bAnticipation = AttrComp && AttrComp->HasPlayStyle(EKicksPlayStyle::Anticipation);
 
-	const float EffectiveReach = StandTackleReachCm * FMath::Lerp(0.90f, 1.12f, TackleNorm);
-	const bool bWonBall = TryDispossessBall(Athlete, TackleDir, EffectiveReach, 680.0f);
+	const float EffectiveReach = bLunge ? FMath::Lerp(150.f, 175.f, TackleNorm) : StandTackleReachCm * FMath::Lerp(0.90f, 1.12f, TackleNorm);
+	const bool bWonBall = TryDispossessBall(Athlete, TackleDir, EffectiveReach, 680.0f, bLunge);
 	if (!bWonBall)
 	{
 		TryDetectFoulOnMissedTackle(Athlete, TackleDir, EKicksTackleType::Standing);
 	}
 
-	float RecoveryTime = StandTackleRecoverySec;
+	const float Duration = bLunge ? 0.5f : StandTackleRecoverySec;
+	float RecoveryTime = Duration;
 	if (bWonBall)
 	{
 		RecoveryTime *= bAnticipation ? 0.32f : 0.45f;
@@ -79,6 +91,7 @@ void UKicksDefendingComponent::PerformStandingTackle()
 		MoveComp->SetMovementLocked(true);
 	}
 
+	Athlete->Multicast_StartTackle(EKicksTackleType::Standing, Duration, bLunge);
 	Multicast_OnTackleExecuted(EKicksTackleType::Standing, bWonBall);
 }
 
@@ -102,6 +115,7 @@ void UKicksDefendingComponent::PerformSlidingTackle()
 
 	DefendState = EKicksDefendState::SlidingTackle;
 	StateTimerRemaining = SlideDurationSec;
+	Athlete->Multicast_StartTackle(EKicksTackleType::Sliding, SlideDurationSec + SlideRecoverySec);
 
 	if (UKicksMovementComponent* MoveComp = Athlete->GetKicksMovement())
 	{
@@ -210,7 +224,7 @@ bool UKicksDefendingComponent::TryDispossessBall(
 	AKicksAthleteCharacter* Defender,
 	const FVector& TackleDir,
 	float MaxReachCm,
-	float KickImpulseSpeed)
+	float KickImpulseSpeed, bool bClaim)
 {
 	AKicksBall* MatchBall = ResolveMatchBall();
 	if (!Defender || !MatchBall)
@@ -237,7 +251,7 @@ bool UKicksDefendingComponent::TryDispossessBall(
 
 	if (AKicksAthleteCharacter* CurrentOwner = MatchBall->GetCurrentControllerAthlete())
 	{
-		if (CurrentOwner == Defender)
+		if (CurrentOwner->IsGoalkeeper() || CurrentOwner->GetTeamSide() == Defender->GetTeamSide())
 		{
 			return false;
 		}
@@ -245,6 +259,11 @@ bool UKicksDefendingComponent::TryDispossessBall(
 		{
 			OpponentControl->ReleaseBallControl();
 		}
+	}
+
+	if (bClaim && Defender->GetBallControlComponent()->ClaimTackledBall(MatchBall))
+	{
+		return true;
 	}
 
 	const FVector CleanKnockDir = ToBallDir.IsNearlyZero() ? TackleDir : FMath::Lerp(TackleDir, ToBallDir, 0.5f).GetSafeNormal2D();

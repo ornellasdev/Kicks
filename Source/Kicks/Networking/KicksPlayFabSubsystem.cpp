@@ -158,7 +158,33 @@ void UKicksPlayFabSubsystem::RequestRespecAthlete(
 	const TSharedPtr<FJsonObject> Params = MakeShared<FJsonObject>();
 	Params->SetStringField(TEXT("athleteUuid"), AthleteUuid);
 	Params->SetBoolField(TEXT("payWithKC"), bPayWithKC);
-	Params->SetNumberField(TEXT("capPointsUsed"), UKicksAthleteGenerator::CalculateOutfieldCapPointsUsed(NewStats));
+	Params->SetStringField(TEXT("primaryRole"), StaticEnum<EKicksFieldRole>()->GetNameStringByValue(static_cast<int64>(PrimaryRole)));
+	const auto Stats = MakeShared<FJsonObject>();
+	Stats->SetNumberField(TEXT("acceleration"), NewStats.Acceleration);
+	Stats->SetNumberField(TEXT("sprintSpeed"), NewStats.SprintSpeed);
+	Stats->SetNumberField(TEXT("runningAgility"), NewStats.RunningAgility);
+	Stats->SetNumberField(TEXT("ballControl"), NewStats.BallControl);
+	Stats->SetNumberField(TEXT("closeDribbling"), NewStats.CloseDribbling);
+	Stats->SetNumberField(TEXT("balance"), NewStats.Balance);
+	Stats->SetNumberField(TEXT("shortPassing"), NewStats.ShortPassing);
+	Stats->SetNumberField(TEXT("longPassing"), NewStats.LongPassing);
+	Stats->SetNumberField(TEXT("visionCurve"), NewStats.VisionCurve);
+	Stats->SetNumberField(TEXT("finishing"), NewStats.Finishing);
+	Stats->SetNumberField(TEXT("shotPower"), NewStats.ShotPower);
+	Stats->SetNumberField(TEXT("composureLongShots"), NewStats.ComposureLongShots);
+	Stats->SetNumberField(TEXT("standingTackle"), NewStats.StandingTackle);
+	Stats->SetNumberField(TEXT("slidingTackle"), NewStats.SlidingTackle);
+	Stats->SetNumberField(TEXT("interceptions"), NewStats.Interceptions);
+	Stats->SetNumberField(TEXT("stamina"), NewStats.Stamina);
+	Stats->SetNumberField(TEXT("strength"), NewStats.Strength);
+	Stats->SetNumberField(TEXT("jumpingAerial"), NewStats.JumpingAerial);
+	Stats->SetNumberField(TEXT("gkReflexes"), NewStats.GKReflexes);
+	Stats->SetNumberField(TEXT("gkPositioning"), NewStats.GKPositioning);
+	Stats->SetNumberField(TEXT("gkDivingReach"), NewStats.GKDivingReach);
+	Stats->SetNumberField(TEXT("gkHandling"), NewStats.GKHandling);
+	Stats->SetNumberField(TEXT("gkRushSpeed"), NewStats.GKRushSpeed);
+	Stats->SetNumberField(TEXT("gkKicking"), NewStats.GKKicking);
+	Params->SetObjectField(TEXT("stats"), Stats);
 
 	TWeakObjectPtr<UKicksPlayFabSubsystem> WeakThis(this);
 	ExecutePlayFabCloudFunction(TEXT("RespecAthleteBuild"), Params, [WeakThis](bool bOk, const TSharedPtr<FJsonObject>& ResultJson, const FString& ErrorMsg)
@@ -494,7 +520,9 @@ void UKicksPlayFabSubsystem::ReportArenaMatchResultFromServer(
 	Body->SetBoolField(TEXT("decidedByGoldenGoal"), bDecidedByGoldenGoal);
 
 	const FString Url = FString::Printf(TEXT("%s/api/ReportArenaMatchResult"), *AzureFunctionBaseUrl);
-	SendJsonPost(Url, Body, FString(), FString(), [](bool bOk, const TSharedPtr<FJsonObject>&, const FString& ErrorMsg)
+	const FString FunctionKey = World->GetNetMode() == NM_DedicatedServer
+		? FPlatformMisc::GetEnvironmentVariable(TEXT("KICKS_AZURE_FUNCTION_KEY")) : FString();
+	SendJsonPost(Url, Body, TEXT("x-functions-key"), FunctionKey, [](bool bOk, const TSharedPtr<FJsonObject>&, const FString& ErrorMsg)
 	{
 		if (!bOk)
 		{
@@ -568,7 +596,9 @@ void UKicksPlayFabSubsystem::ReportMatchResultFromServer(
 	Body->SetBoolField(TEXT("wasAbandoned"), bWasAbandoned);
 
 	const FString Url = FString::Printf(TEXT("%s/api/ReportMatchResult"), *AzureFunctionBaseUrl);
-	SendJsonPost(Url, Body, FString(), FString(), [](bool bOk, const TSharedPtr<FJsonObject>&, const FString& ErrorMsg)
+	const FString FunctionKey = World->GetNetMode() == NM_DedicatedServer
+		? FPlatformMisc::GetEnvironmentVariable(TEXT("KICKS_AZURE_FUNCTION_KEY")) : FString();
+	SendJsonPost(Url, Body, TEXT("x-functions-key"), FunctionKey, [](bool bOk, const TSharedPtr<FJsonObject>&, const FString& ErrorMsg)
 	{
 		if (!bOk)
 		{
@@ -614,7 +644,7 @@ void UKicksPlayFabSubsystem::ExecutePlayFabCloudFunction(
 			return;
 		}
 
-		Callback(true, Json, FString());
+		Callback(false, nullptr, TEXT("PlayFab não retornou FunctionResult."));
 	});
 }
 

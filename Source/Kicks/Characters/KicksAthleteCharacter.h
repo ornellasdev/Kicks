@@ -18,6 +18,7 @@ class UKicksTacticalAIComponent;
 class UMaterialInterface;
 class UAnimInstance;
 class UAnimMontage;
+class UAnimSequence;
 class USkeletalMesh;
 class USoundBase;
 
@@ -73,7 +74,7 @@ public:
 	void SetJockeyIntent(bool bWantsJockey);
 
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Input")
-	void PerformStandingTackleIntent();
+	void PerformStandingTackleIntent(bool bLunge = false);
 
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Input")
 	void PerformSlidingTackleIntent();
@@ -163,6 +164,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Visual")
 	void ApplyTeamKitVisuals();
 
+	// O início do gesto é independente do resultado da jogada.
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_SetShotWindUp(bool bStarting, float WindUpSeconds);
+
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_StartTackle(EKicksTackleType Type, float DurationSeconds, bool bLunge = false);
+
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_StartSave(int32 Side);
+
+	void UpdateKeeperStance(bool bReady);
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -194,7 +207,39 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Animation")
 	bool bHideGreyboxWhenAnimated = true;
 
-	// Montagens de ação (opcionais: o template Third Person não traz chute/passe)
+	UPROPERTY(EditDefaultsOnly, Category = "Kicks|Athlete|Animation")
+	TObjectPtr<UAnimSequence> ShotSequence;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> CatchSequence;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> ReadySequence;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimMontage> ReadyMontage;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> DiveLeftSequence;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> DiveRightSequence;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Kicks|Athlete|Animation")
+	TObjectPtr<UAnimSequence> StandingSequence;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Kicks|Athlete|Animation")
+	TObjectPtr<UAnimSequence> SprintTackleSequence;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Kicks|Athlete|Animation")
+	TObjectPtr<UAnimSequence> SlidingSequence;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimMontage> ActiveShotAnimation;
+
+	UAnimMontage* PlayFootballAnimation(UAnimMontage* Override, UAnimSequence* Sequence, float Rate);
+
+	// Montagens opcionais para substituir as sequências do manequim.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Animation")
 	TObjectPtr<UAnimMontage> ShotMontage;
 
@@ -203,6 +248,9 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Animation")
 	TObjectPtr<UAnimMontage> TackleMontage;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Animation")
+	TObjectPtr<UAnimMontage> SlidingTackleMontage;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Animation")
 	TObjectPtr<UAnimMontage> SkillMoveMontage;
@@ -235,9 +283,6 @@ protected:
 
 	UFUNCTION()
 	void HandlePassExecutedFeedback(EKicksPassType PassType, float Power01);
-
-	UFUNCTION()
-	void HandleTackleExecutedFeedback(EKicksTackleType TackleType, bool bWonBall);
 
 	UFUNCTION()
 	void HandleSkillMoveExecutedFeedback(EKicksSkillMoveType SkillMove, bool bSpamPenalized);

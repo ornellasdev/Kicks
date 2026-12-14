@@ -33,6 +33,7 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Kicks|Controller")
 	AKicksAthleteCharacter* GetActiveAthlete() const { return ActiveAthlete; }
+	AKicksAthleteCharacter* GetFocusedAthlete() const;
 
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Tactics")
 	void TriggerQuickTactic(EKicksQuickTacticToggle Toggle);
@@ -54,6 +55,19 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void OnPossess(APawn* InPawn) override;
 	virtual void SetupInputComponent() override;
+	virtual void ReceivedPlayer() override;
+	virtual void PlayerTick(float DeltaTime) override;
+
+	/** Garante que o GlobalMappingContext está aplicado no subsystem do jogador local (idempotente). */
+	void EnsureGlobalMappingContext();
+	FVector2D ToWorldAxis(const FInputActionValue& Value) const;
+
+	/** Dá foco de teclado/controle ao viewport do jogo sem travar o mouse. */
+	void FocusGameViewport();
+	void SwitchOfflineMap();
+	void NextTrainingMode();
+	void ResetDrill();
+	void ToggleKeeper();
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Input")
 	TObjectPtr<UInputMappingContext> GlobalMappingContext;
@@ -138,7 +152,7 @@ protected:
 	void Server_ReleasePass();
 
 	UFUNCTION(Server, Reliable)
-	void Server_BeginShot(EKicksShotType ShotType);
+	void Server_ShootOrTackle(EKicksShotType ShotType, bool bLunge);
 
 	UFUNCTION(Server, Reliable)
 	void Server_ReleaseShot();
@@ -161,8 +175,14 @@ protected:
 	UFUNCTION(Server, Reliable)
 	void Server_SetGoalkeeperRush(bool bRushing);
 
+	UFUNCTION(Server, Reliable)
+	void Server_SetManualKeeper(bool bEnabled);
+
 	UFUNCTION(Server, Unreliable)
 	void Server_SetGoalkeeperManualMove(const FVector2D& WorldStickAxis);
+
+	UFUNCTION(Server, Reliable)
+	void Server_StopGoalkeeperManualMove();
 
 	UFUNCTION(Server, Reliable)
 	void Server_SwitchAthleteClosest();
@@ -223,9 +243,14 @@ private:
 	UKicksGoalkeeperComponent* ResolveTeamGoalkeeper() const;
 
 	bool bSprintHeld = false;
+	bool bShieldHeld = false;
 	bool bFinesseModifierHeld = false;
 	bool bChipModifierHeld = false;
-	bool bRightStickClickHeld = false;
+	TWeakObjectPtr<AKicksAthleteCharacter> ManualKeeper;
+	FVector2D LeftKeeperAxis = FVector2D::ZeroVector;
+	FVector2D RightKeeperAxis = FVector2D::ZeroVector;
+	bool bKeeperMoving = false;
+	void SendKeeperAxis();
 	bool bDirectionalSwitchConsumed = false;
 	bool bCameraSnappedOnce = false;
 	int32 OffenseQuickIndex = 0;

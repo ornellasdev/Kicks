@@ -40,7 +40,7 @@ O coração técnico do KICKS é garantir que **`AKicksAthleteCharacter` nunca d
 
 ## 3. Enhanced Input System (Contextos Modulares)
 
-Utilizamos **Enhanced Input** nativo da UE 5.4/5.5 com **Input Mapping Contexts (IMC)** empilhados por prioridade conforme o estado de posse da equipe:
+Utilizamos **Enhanced Input** nativo da UE 5.9.0 Preview 2 com **Input Mapping Contexts (IMC)** empilhados por prioridade conforme o estado de posse da equipe:
 
 | IMC (Asset) | Quando Ativo | Exemplos de Input Actions (`IA_*`) |
 | :--- | :--- | :--- |

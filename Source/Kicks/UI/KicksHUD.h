@@ -52,7 +52,7 @@ protected:
 	float TimingResultDisplaySeconds = 1.4f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Kicks|HUD")
-	float ActiveCursorRadiusCm = 60.0f;
+	float ActiveCursorRadiusCm = 35.0f;
 
 	/** Apito/celebração tocado quando o placar muda (#7). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Kicks|HUD|Audio")

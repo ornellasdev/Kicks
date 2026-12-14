@@ -9,6 +9,8 @@
 #include "Materials/MaterialInterface.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
+#include "Animation/AnimSequence.h"
+#include "UObject/ConstructorHelpers.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Kismet/GameplayStatics.h"
@@ -57,6 +59,23 @@ AKicksAthleteCharacter::AKicksAthleteCharacter(const FObjectInitializer& ObjectI
 
 	FallbackBodyMesh = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple")));
 	FallbackBodyAnimClass = TSoftClassPtr<UAnimInstance>(FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C")));
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> Shot(TEXT("/Game/Characters/Mannequins/Anims/Football/AS_KicksShot"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> Standing(TEXT("/Game/Characters/Mannequins/Anims/Football/AS_KicksStandingTackle"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> Sliding(TEXT("/Game/Characters/Mannequins/Anims/Football/AS_KicksSlidingTackle"));
+	ShotSequence = Shot.Object;
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> Catch(TEXT("/Game/Characters/Mannequins/Anims/Football/AS_KicksCatch"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> DiveLeft(TEXT("/Game/Characters/Mannequins/Anims/Football/AS_KicksDiveLeft"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> DiveRight(TEXT("/Game/Characters/Mannequins/Anims/Football/AS_KicksDiveRight"));
+	CatchSequence = Catch.Object;
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> Ready(TEXT("/Game/Characters/Mannequins/Anims/Football/AS_KicksReady"));
+	ReadySequence = Ready.Object;
+	DiveLeftSequence = DiveLeft.Object;
+	DiveRightSequence = DiveRight.Object;
+	StandingSequence = Standing.Object;
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> SprintTackle(TEXT("/Game/Characters/Mannequins/Anims/Football/AS_KicksSprintTackle"));
+	SprintTackleSequence = SprintTackle.Object;
+	SlidingSequence = Sliding.Object;
 
 	ShotSound = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Audio/S_KicksShot.S_KicksShot")));
 	PerfectTimingShotSound = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Audio/S_KicksShotPerfect.S_KicksShotPerfect")));
@@ -118,10 +137,6 @@ void AKicksAthleteCharacter::BindActionFeedback()
 	{
 		PassingComponent->OnPassExecuted.AddUniqueDynamic(this, &AKicksAthleteCharacter::HandlePassExecutedFeedback);
 	}
-	if (DefendingComponent)
-	{
-		DefendingComponent->OnTackleExecuted.AddUniqueDynamic(this, &AKicksAthleteCharacter::HandleTackleExecutedFeedback);
-	}
 	if (DribblingComponent)
 	{
 		DribblingComponent->OnSkillMoveExecuted.AddUniqueDynamic(this, &AKicksAthleteCharacter::HandleSkillMoveExecutedFeedback);
@@ -148,7 +163,7 @@ void AKicksAthleteCharacter::PlayActionFeedback(UAnimMontage* Montage, const TSo
 void AKicksAthleteCharacter::HandleShotExecutedFeedback(EKicksShotType ShotType, EKicksTimingResult TimingResult, float FinalPower01)
 {
 	const bool bPerfect = (TimingResult == EKicksTimingResult::GreenPerfect) && !PerfectTimingShotSound.IsNull();
-	PlayActionFeedback(ShotMontage, bPerfect ? PerfectTimingShotSound : ShotSound, FMath::Lerp(0.7f, 1.2f, FinalPower01));
+	PlayActionFeedback(nullptr, bPerfect ? PerfectTimingShotSound : ShotSound, FMath::Lerp(0.7f, 1.2f, FinalPower01));
 }
 
 void AKicksAthleteCharacter::HandlePassExecutedFeedback(EKicksPassType PassType, float Power01)
@@ -156,9 +171,55 @@ void AKicksAthleteCharacter::HandlePassExecutedFeedback(EKicksPassType PassType,
 	PlayActionFeedback(PassMontage, PassSound, FMath::Lerp(0.6f, 1.0f, Power01));
 }
 
-void AKicksAthleteCharacter::HandleTackleExecutedFeedback(EKicksTackleType TackleType, bool bWonBall)
+UAnimMontage* AKicksAthleteCharacter::PlayFootballAnimation(UAnimMontage* Override, UAnimSequence* Sequence, float Rate)
 {
-	PlayActionFeedback(TackleMontage, TackleSound);
+	UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	if (!Anim || GetNetMode() == NM_DedicatedServer)
+	{
+		return nullptr;
+	}
+	if (Override)
+	{
+		return Anim->Montage_Play(Override) > 0.f ? Override : nullptr;
+	}
+	return Sequence ? Anim->PlaySlotAnimationAsDynamicMontage(Sequence, TEXT("DefaultSlot"), 0.055f, 0.12f, Rate) : nullptr;
+}
+
+void AKicksAthleteCharacter::Multicast_SetShotWindUp_Implementation(bool bStarting, float WindUpSeconds)
+{
+	if (bStarting)
+	{
+		// O contato com a bola está no quadro 13 da sequência a 60 Hz.
+		const float Rate = (13.f / 60.f) / FMath::Max(WindUpSeconds, 0.01f);
+		ActiveShotAnimation = PlayFootballAnimation(ShotMontage, ShotSequence, Rate);
+	}
+	else if (ActiveShotAnimation)
+	{
+		if (UAnimInstance* Anim = GetMesh()->GetAnimInstance())
+		{
+			Anim->Montage_Stop(0.06f, ActiveShotAnimation);
+		}
+		ActiveShotAnimation = nullptr;
+	}
+}
+
+void AKicksAthleteCharacter::Multicast_StartTackle_Implementation(EKicksTackleType Type, float DurationSeconds, bool bLunge)
+{
+	const bool bSliding = Type == EKicksTackleType::Sliding;
+	const float Duration = FMath::Max(DurationSeconds, 0.01f);
+	if (bSliding)
+	{
+		PlayFootballAnimation(SlidingTackleMontage, SlidingSequence, (58.f / 60.f) / Duration);
+	}
+	else if (bLunge && SprintTackleSequence)
+	{
+		PlayFootballAnimation(nullptr, SprintTackleSequence, SprintTackleSequence->GetPlayLength() / Duration);
+	}
+	else
+	{
+		PlayFootballAnimation(TackleMontage, StandingSequence, (26.f / 60.f) / Duration);
+	}
+	PlayActionFeedback(nullptr, TackleSound);
 }
 
 void AKicksAthleteCharacter::HandleSkillMoveExecutedFeedback(EKicksSkillMoveType SkillMove, bool bSpamPenalized)
@@ -166,9 +227,30 @@ void AKicksAthleteCharacter::HandleSkillMoveExecutedFeedback(EKicksSkillMoveType
 	PlayActionFeedback(SkillMoveMontage, TSoftObjectPtr<USoundBase>());
 }
 
+void AKicksAthleteCharacter::UpdateKeeperStance(bool bReady)
+{
+	auto* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	if (!Anim || !ReadySequence || GetNetMode() == NM_DedicatedServer) return;
+	if (!bReady)
+	{
+		if (ReadyMontage && Anim->Montage_IsPlaying(ReadyMontage)) Anim->Montage_Stop(0.1f, ReadyMontage);
+		ReadyMontage = nullptr;
+	}
+	else if (!Anim->IsAnyMontagePlaying())
+	{
+		ReadyMontage = Anim->PlaySlotAnimationAsDynamicMontage(ReadySequence, TEXT("DefaultSlot"), 0.14f, 0.12f, 1.f, 10000);
+	}
+}
+
+void AKicksAthleteCharacter::Multicast_StartSave_Implementation(int32 Side)
+{
+	UAnimSequence* Sequence = Side == 0 ? CatchSequence.Get() : (Side < 0 ? DiveLeftSequence.Get() : DiveRightSequence.Get());
+	PlayFootballAnimation(GoalkeeperSaveMontage, Sequence, 1.f);
+}
+
 void AKicksAthleteCharacter::HandleGoalkeeperSaveFeedback(EKicksSaveResult SaveResult, float IncomingBallSpeed)
 {
-	PlayActionFeedback(GoalkeeperSaveMontage, GoalkeeperSaveSound);
+	PlayActionFeedback(nullptr, GoalkeeperSaveSound);
 }
 
 void AKicksAthleteCharacter::OnRep_TeamSide()
@@ -445,11 +527,11 @@ void AKicksAthleteCharacter::SetJockeyIntent(bool bWantsJockey)
 	}
 }
 
-void AKicksAthleteCharacter::PerformStandingTackleIntent()
+void AKicksAthleteCharacter::PerformStandingTackleIntent(bool bLunge)
 {
 	if (DefendingComponent)
 	{
-		DefendingComponent->PerformStandingTackle();
+		DefendingComponent->PerformStandingTackle(bLunge);
 	}
 }
 

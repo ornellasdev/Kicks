@@ -1,6 +1,6 @@
-# 06 — Guia de Primeira Compilação (UE 5.9.0 Preview) e Montagem do Vertical Slice
+# 06 — Guia de Primeira Compilação (UE 5.9.0 Preview 2) e Montagem do Vertical Slice
 
-> **Objetivo:** Compilar toda a base C++ do **KICKS** (`v0.1` → `v1.4`) no **Unreal Engine 5.9.0 Preview**, validar os Automation Tests unitários e montar o primeiro protótipo jogável em `Content/` (`Kicks Training` 1v1 e `11v11`).
+> **Objetivo:** Compilar toda a base C++ do **KICKS** (`v0.1` → `v1.4`) no **Unreal Engine 5.9.0 Preview 2**, validar os Automation Tests unitários e montar o primeiro protótipo jogável em `Content/` (`Kicks Training` 1v1 e `11v11`).
 
 ---
 
@@ -13,30 +13,28 @@ git lfs install
 ```
 *(O repositório já possui `.gitattributes` configurado para rastrear `.uasset`, `.umap`, `.fbx`, `.png` e `.wav` via LFS.)*
 
-### 1.2 Compilar o módulo C++ (`KicksEditor`) na UE 5.9.0 Preview
-Substitua `<UE_5.9_ROOT>` pelo diretório da sua instalação do Unreal Engine 5.9.0 Preview (ex.: `~/UnrealEngine-5.9.0-preview` ou `/opt/UnrealEngine/5.9`):
+### 1.2 Compilar e testar na Unreal Engine 5.9.0 Preview 2
+
+Na raiz do projeto, execute os comandos abaixo. Os scripts usam Python 3 para validar a versão da instalação no arquivo `Engine/Build/Build.version` antes de abrir o editor ou iniciar a compilação.
 
 ```bash
-# 1. Gerar arquivos de projeto (IDE / compile_commands)
-<UE_5.9_ROOT>/Engine/Build/BatchFiles/Linux/GenerateProjectFiles.sh -project="/mnt/dev/GitHub/Kicks/Kicks.uproject" -game -engine
+# Ajuste apenas se a instalação estiver em outra pasta
+export UE_ENGINE="/mnt/games_nvme/Linux_Unreal_Engine_5.9.0_preview-2/Engine"
 
-# 2. Compilar o Editor alvo (Development Linux)
-<UE_5.9_ROOT>/Engine/Build/BatchFiles/Linux/Build.sh KicksEditor Linux Development -Project="/mnt/dev/GitHub/Kicks/Kicks.uproject" -WaitMutex
-
-# 3. Abrir o projeto no Unreal Editor 5.9
-<UE_5.9_ROOT>/Engine/Binaries/Linux/UnrealEditor "/mnt/dev/GitHub/Kicks/Kicks.uproject"
+Tools/test_linux.sh
+Tools/launch_editor_linux.sh
 ```
 
-### 1.3 Rodar a suíte de Automation Tests C++ (`Kicks.*`)
-Via CLI (headless) ou pelo menu **Tools → Session Frontend → Automation** no Editor:
+`Tools/test_linux.sh` compila o alvo `KicksEditor`, executa quatro testes no editor e inicia cada mapa em modo de jogo para os testes `Kicks.Gameplay.Training` e `Kicks.Gameplay.Stadium`. Os relatórios ficam em `Saved/Logs/Tests-*.log`.
+
+### 1.3 Gerar e executar o pacote Linux
+
 ```bash
-<UE_5.9_ROOT>/Engine/Binaries/Linux/UnrealEditor "/mnt/dev/GitHub/Kicks/Kicks.uproject" -ExecCmds="Automation RunTests Kicks.; Quit" -NullRHI -unattended -nopause -log
+Tools/package_linux.sh
+Saved/StagedBuilds/Linux/Kicks.sh
 ```
-Os 4 testes em `Source/Kicks/Tests/KicksCoreAutomationTests.cpp` validam:
-- `Kicks.Arena.LeagueRulesAndProgression`
-- `Kicks.Ranked.EloAndDivisions`
-- `Kicks.Athlete.CompetitiveCap1260`
-- `Kicks.Networking.TimingCompensation`
+
+Os mapas e Blueprints já estão no projeto. As próximas seções descrevem a montagem dos assets para quem precisar recriá-los. Não é necessário regenerá-los para jogar.
 
 ---
 
@@ -110,7 +108,8 @@ Consulte o manual visual interativo em [`Docs/Brand/kicks-brand-guide.html`](../
 
 ---
 
-## 5. Observações para Unreal Engine 5.9.0 Preview
+## 5. Versão e alvos
 
-- O projeto já está configurado com `EngineAssociation = "5.9"`, `BuildSettingsVersion.Latest` e `IncludeOrderVersion.Latest` em todos os `.Target.cs`.
-- Como trata-se de uma build **Preview (5.9.0)**, caso o Unreal Build Tool reporte algum aviso de API recém-alterada ou include extra necessário na 5.9 Preview durante a primeira compilação, basta colar a saída do erro do compilador para ajuste imediato dos arquivos C++.
+- A Unreal identifica a instalação em `Kicks.uproject` por `EngineAssociation = "5.9"`. Os scripts Linux verificam a versão 5.9.0 e a changelist 60738873 da Preview 2.
+- Os alvos `Kicks`, `KicksEditor` e `KicksServer` usam `BuildSettingsVersion.V8` e `EngineIncludeOrderVersion.Unreal5_9`.
+- A distribuição binária Linux instalada permite compilar o jogo e o editor. O executável dedicado `KicksServer` exige uma distribuição com suporte ao alvo Server.

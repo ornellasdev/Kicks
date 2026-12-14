@@ -1,5 +1,7 @@
 #include "Camera/KicksCameraRig.h"
 #include "Camera/CameraComponent.h"
+#include "Core/KicksTrainingGameMode.h"
+#include "Engine/World.h"
 
 AKicksCameraRig::AKicksCameraRig()
 {
@@ -54,7 +56,19 @@ void AKicksCameraRig::SnapToTargets()
 
 void AKicksCameraRig::ComputeCameraPose(FVector& OutLocation, FVector& OutLookAt, float& OutFOV, float& OutInterpSpeed) const
 {
-	const FVector FocusPoint = ComputeFocusPoint();
+	FVector FocusPoint = ComputeFocusPoint();
+	const bool bTraining = CameraMode == EKicksCameraMode::CompetitiveWide && GetWorld()
+		&& GetWorld()->GetAuthGameMode<AKicksTrainingGameMode>();
+	if (bTraining && PrimaryTarget.IsValid() && SecondaryTarget.IsValid())
+	{
+		// Enquadra a finalização e reduz o avanço da câmera quando a bola se afasta.
+		const FVector Ball = PrimaryTarget->GetActorLocation();
+		const FVector Attacker = SecondaryTarget->GetActorLocation();
+		const float Lead = FMath::GetMappedRangeValueClamped(FVector2D(150, 2800), FVector2D(1, 0), FVector::Dist2D(Ball, Attacker));
+		FocusPoint = (Ball + Attacker) * 0.5;
+		FocusPoint.X += Lead * FMath::Clamp((KicksPitchConstants::HalfLengthCm - FocusPoint.X) * 0.55, 0.0, 1250.0);
+		FocusPoint.Y *= 1.0 - 0.35 * Lead;
+	}
 
 	// Limita o foco dentro dos limites do campo oficial para manter leitura limpa
 	const float MaxX = FMath::Max(0.0f, KicksPitchConstants::HalfLengthCm - PitchBoundsPaddingCm);
@@ -78,7 +92,7 @@ void AKicksCameraRig::ComputeCameraPose(FVector& OutLocation, FVector& OutLookAt
 		// Câmera de transmissão esports/TV em cabine elevada com leve pan e zoom dinâmico nas áreas
 		OutLocation = FVector(
 			ClampedFocus.X * BroadcastPanFactorX,
-			-BroadcastSidelineOffsetCm,
+			BroadcastSidelineOffsetCm,
 			BroadcastHeightCm
 		);
 		OutLookAt = FVector(ClampedFocus.X, ClampedFocus.Y, 60.0f);
@@ -128,14 +142,14 @@ void AKicksCameraRig::ComputeCameraPose(FVector& OutLocation, FVector& OutLookAt
 	case EKicksCameraMode::CompetitiveWide:
 	default:
 	{
-		// Câmera competitiva posicionada na lateral (-Y) olhando para o campo (+Y)
+		// Câmera competitiva posicionada na lateral (+Y) olhando para o campo (-Y)
 		OutLocation = FVector(
 			ClampedFocus.X,
-			ClampedFocus.Y - SidelineOffsetCm,
+			ClampedFocus.Y + SidelineOffsetCm,
 			HeightCm
 		);
 		OutLookAt = ClampedFocus;
-		OutFOV = DefaultWideFOV;
+		OutFOV = bTraining ? FMath::Max(DefaultWideFOV, 63.0f) : DefaultWideFOV;
 		break;
 	}
 	}

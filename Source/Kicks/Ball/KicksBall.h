@@ -62,6 +62,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Kicks|Ball")
 	USphereComponent* GetCollisionSphere() const { return CollisionSphere; }
 
+	float GetMagnusCoefficient() const { return MagnusCoefficient; }
+
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Kicks|Ball")
 	TObjectPtr<USphereComponent> CollisionSphere;

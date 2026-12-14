@@ -44,7 +44,7 @@ async function grantArenaKPReward(playFabId: string, amountKP: number): Promise<
   const kpCurrencyId = process.env.PLAYFAB_KP_CURRENCY_ID || "KP";
 
   if (!titleId || !secretKey || amountKP <= 0) {
-    return;
+    throw new Error("Configuracao de recompensa PlayFab invalida.");
   }
 
   const tokenRes = await fetch(`https://${titleId}.playfabapi.com/Authentication/GetEntityToken`, {
@@ -108,21 +108,25 @@ export async function reportArenaMatchResult(req: HttpRequest, context: Invocati
       throw new Error(`Erro ao atualizar Kicks Arena no Supabase: ${winErr?.message || loseErr?.message}`);
     }
 
-    await supabase.from("kicks_arena_matches").insert({
+    const { error: matchError } = await supabase.from("kicks_arena_matches").insert({
       event_week_id: eventWeekId,
       winner_playfab_id: winnerPlayFabId,
       loser_playfab_id: loserPlayFabId,
       decided_by_golden_goal: Boolean(decidedByGoldenGoal)
     });
 
+    if (matchError) throw matchError;
+
     for (const run of [winnerRun as ArenaRunRow | null, loserRun as ArenaRunRow | null]) {
       if (run && run.status !== "active" && !run.rewards_claimed) {
         const rewardKP = computeArenaRewardKP(run);
         await grantArenaKPReward(run.playfab_id, rewardKP);
-        await supabase
+        const { error: claimError } = await supabase
           .from("kicks_arena_weekly_runs")
           .update({ rewards_claimed: true })
           .eq("id", run.id);
+        if (claimError) throw claimError;
+        run.rewards_claimed = true;
       }
     }
 

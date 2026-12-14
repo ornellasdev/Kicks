@@ -1,4 +1,7 @@
 #include "Core/KicksGameState.h"
+#include "Kicks.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundWave.h"
 #include "Ball/KicksBall.h"
 #include "Characters/KicksAthleteCharacter.h"
 #include "Match/KicksRefereeManager.h"
@@ -27,6 +30,16 @@ void AKicksGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AKicksGameState, AddedStoppageSeconds);
 	DOREPLIFETIME(AKicksGameState, LiveStats);
 	DOREPLIFETIME(AKicksGameState, PauseState);
+}
+
+void AKicksGameState::Multicast_KickoffWhistle_Implementation()
+{
+	if (GetNetMode() == NM_DedicatedServer) return;
+	if (auto* Sound = LoadObject<USoundWave>(nullptr, TEXT("/Game/Audio/S_KicksKickoff.S_KicksKickoff")))
+	{
+		UGameplayStatics::PlaySound2D(this, Sound, 0.48f);
+		UE_LOG(LogKicks, Log, TEXT("Apito de saída (%.2f s)"), Sound->GetDuration());
+	}
 }
 
 void AKicksGameState::SetMatchPhase(EKicksMatchPhase NewPhase)

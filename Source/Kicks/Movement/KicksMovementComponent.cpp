@@ -1,4 +1,6 @@
 #include "Movement/KicksMovementComponent.h"
+#include "Core/KicksTypes.h"
+#include "GameFramework/Character.h"
 #include "Characters/KicksAttributeComponent.h"
 #include "Movement/KicksStaminaComponent.h"
 
@@ -37,7 +39,24 @@ void UKicksMovementComponent::SetMovementLocked(bool bNewLocked)
 void UKicksMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	RefreshMovementParameters();
+
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+
+	// Mantém a corrida na faixa de escape do gramado, inclusive sem posse.
+	if (UpdatedComponent && CharacterOwner && CharacterOwner->HasAuthority())
+	{
+		const FVector Position = UpdatedComponent->GetComponentLocation();
+		constexpr double LimitX = KicksPitchConstants::HalfLengthCm + 400.0;
+		constexpr double LimitY = KicksPitchConstants::HalfWidthCm + 500.0;
+		const FVector SafePosition(FMath::Clamp(Position.X, -LimitX, LimitX),
+			FMath::Clamp(Position.Y, -LimitY, LimitY), Position.Z);
+		if (!Position.Equals(SafePosition))
+		{
+			UpdatedComponent->SetWorldLocation(SafePosition, false, nullptr, ETeleportType::TeleportPhysics);
+			if (Position.X != SafePosition.X) Velocity.X = 0.0;
+			if (Position.Y != SafePosition.Y) Velocity.Y = 0.0;
+		}
+	}
 }
 
 void UKicksMovementComponent::RefreshMovementParameters()

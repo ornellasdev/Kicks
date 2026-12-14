@@ -26,6 +26,9 @@ class KICKS_API AKicksGameState : public AGameStateBase
 public:
 	AKicksGameState();
 
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_KickoffWhistle();
+
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	UFUNCTION(BlueprintPure, Category = "Kicks|Match")

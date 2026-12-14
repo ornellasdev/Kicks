@@ -4,6 +4,10 @@
 #include "Characters/KicksAthleteCharacter.h"
 #include "Characters/KicksAttributeComponent.h"
 #include "Core/KicksGameState.h"
+#include "Controllers/KicksTeamPlayerController.h"
+#include "Shooting/KicksShootingComponent.h"
+#include "Passing/KicksPassingComponent.h"
+#include "Defending/KicksDefendingComponent.h"
 #include "Core/KicksTypes.h"
 #include "Engine/World.h"
 #include "Movement/KicksMovementComponent.h"
@@ -33,6 +37,11 @@ void UKicksBallControlComponent::ReleaseBallControl()
 	AKicksAthleteCharacter* Athlete = Cast<AKicksAthleteCharacter>(GetOwner());
 	if (bHasBallControl)
 	{
+		if (Athlete && Athlete->GetShootingComponent())
+		{
+			Athlete->GetShootingComponent()->AbortShot();
+			Athlete->GetPassingComponent()->CancelPassCharge();
+		}
 		UE_LOG(LogKicks, Verbose, TEXT("Posse: %s perdeu/soltou a bola"), Athlete ? *Athlete->GetAthleteDisplayName() : TEXT("?"));
 	}
 	if (ControlledBall.IsValid())
@@ -44,16 +53,35 @@ void UKicksBallControlComponent::ReleaseBallControl()
 	ControlledBall.Reset();
 }
 
+bool UKicksBallControlComponent::ClaimTackledBall(AKicksBall* Ball)
+{
+	auto* Athlete = Cast<AKicksAthleteCharacter>(GetOwner());
+	if (!Athlete || !Athlete->HasAuthority() || !Ball || !Ball->CanBeControlledBy(Athlete)
+		|| FVector::Dist2D(Athlete->GetActorLocation(), Ball->GetActorLocation()) >= ControlLoseRadiusCm)
+	{
+		return false;
+	}
+	if (Athlete->GetDefendingComponent()->IsJockeying())
+	{
+		Athlete->SetJockeyIntent(false);
+		Athlete->SetShieldIntent(true);
+	}
+	HandleFirstTouchAcquire(Athlete, Ball);
+	return true;
+}
+
 void UKicksBallControlComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
 	AKicksAthleteCharacter* Athlete = Cast<AKicksAthleteCharacter>(GetOwner());
-	if (!Athlete || !Athlete->HasAuthority())
+	if (!Athlete || !Athlete->HasAuthority() || Athlete->IsSentOff() || Athlete->IsHidden() || Athlete->IsGoalkeeper())
 	{
 		return;
 	}
 
+	const auto* State = GetWorld()->GetGameState<AKicksGameState>();
+	if (State && State->GetMatchPhase() == EKicksMatchPhase::Kickoff) return;
 	AKicksBall* MatchBall = ResolveMatchBall();
 	if (!MatchBall)
 	{
@@ -114,6 +142,21 @@ void UKicksBallControlComponent::HandleFirstTouchAcquire(AKicksAthleteCharacter*
 {
 	bHasBallControl = true;
 	ControlledBall = Ball;
+	// A recepção real prevalece sobre a previsão do passe ou a seleção defensiva.
+	if (!Athlete->IsHumanControlled() && Athlete->GetTeamSide() != EKicksTeamSide::None)
+	{
+		for (auto It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+		{
+			auto* PC = Cast<AKicksTeamPlayerController>(It->Get());
+			auto* Previous = PC ? PC->GetActiveAthlete() : nullptr;
+			if (Previous && Previous->GetTeamSide() == Athlete->GetTeamSide())
+			{
+				Athlete->ApplyMoveIntent(FVector2D::ZeroVector);
+				PC->SetActiveAthlete(Athlete);
+				break;
+			}
+		}
+	}
 	UE_LOG(LogKicks, Verbose, TEXT("Posse: %s dominou a bola"), *Athlete->GetAthleteDisplayName());
 
 	const UKicksAttributeComponent* AttrComp = Athlete->GetAttributeComponent();

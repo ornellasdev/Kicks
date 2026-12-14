@@ -31,7 +31,7 @@ public:
 	void SetJockeying(bool bNewJockeying);
 
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Defending")
-	void PerformStandingTackle();
+	void PerformStandingTackle(bool bLunge = false);
 
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Defending")
 	void PerformSlidingTackle();
@@ -102,7 +102,7 @@ private:
 
 	AKicksBall* ResolveMatchBall() const;
 	FVector ResolveManualTackleDirection(const AKicksAthleteCharacter* Athlete) const;
-	bool TryDispossessBall(AKicksAthleteCharacter* Defender, const FVector& TackleDir, float MaxReachCm, float KickImpulseSpeed);
+	bool TryDispossessBall(AKicksAthleteCharacter* Defender, const FVector& TackleDir, float MaxReachCm, float KickImpulseSpeed, bool bClaim = false);
 	void TryDetectFoulOnMissedTackle(AKicksAthleteCharacter* Defender, const FVector& TackleDir, EKicksTackleType TackleType);
 	void UpdateJockeyFacing(AKicksAthleteCharacter* Athlete, float DeltaTime) const;
 

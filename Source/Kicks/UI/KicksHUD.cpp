@@ -110,7 +110,11 @@ void AKicksHUD::DrawHUD()
 	if (ActiveAthlete)
 	{
 		DrawActiveAthleteCursor(ActiveAthlete);
-		DrawActionBars(ActiveAthlete);
+		if (ActiveAthlete->IsGoalkeeper())
+		{
+			DrawTextLine(TEXT("GOLEIRO MANUAL"), UKicksBrandTheme::GetNeonGreenColor(), Canvas->ClipX * 0.5f, S(82.f), GEngine->GetMediumFont(), 1.f, true);
+		}
+		else DrawActionBars(ActiveAthlete);
 	}
 
 	if (KicksGS)
@@ -142,7 +146,7 @@ AKicksAthleteCharacter* AKicksHUD::ResolveActiveAthlete() const
 {
 	if (const AKicksTeamPlayerController* KicksPC = Cast<AKicksTeamPlayerController>(PlayerOwner))
 	{
-		return KicksPC->GetActiveAthlete();
+		return KicksPC->GetFocusedAthlete();
 	}
 	return nullptr;
 }
@@ -323,12 +327,12 @@ void AKicksHUD::DrawActiveAthleteCursor(const AKicksAthleteCharacter* Athlete)
 	const float HalfHeight = Athlete->GetCapsuleComponent() ? Athlete->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.0f;
 	const FVector Feet = Athlete->GetActorLocation() - FVector(0.0f, 0.0f, HalfHeight - 3.0f);
 
-	DrawWorldCircle(Feet, ActiveCursorRadiusCm, FVector::ForwardVector, FVector::RightVector, UKicksBrandTheme::GetNeonGreenColor(), 3.0f);
+	DrawWorldCircle(Feet, ActiveCursorRadiusCm, FVector::ForwardVector, FVector::RightVector, UKicksBrandTheme::GetNeonGreenColor(), 2.0f);
 
 	// Seta de direção (para onde o atleta está virado)
 	FVector2D FeetScreen, TipScreen;
 	const FVector Facing = Athlete->GetActorForwardVector().GetSafeNormal2D();
-	if (ProjectToScreen(Feet + Facing * ActiveCursorRadiusCm, FeetScreen) && ProjectToScreen(Feet + Facing * (ActiveCursorRadiusCm + 45.0f), TipScreen))
+	if (!Athlete->HasBallControl() && ProjectToScreen(Feet + Facing * ActiveCursorRadiusCm, FeetScreen) && ProjectToScreen(Feet + Facing * (ActiveCursorRadiusCm + 45.0f), TipScreen))
 	{
 		DrawLine(FeetScreen.X, FeetScreen.Y, TipScreen.X, TipScreen.Y, UKicksBrandTheme::GetNeonGreenColor(), 3.0f);
 	}
@@ -419,7 +423,7 @@ void AKicksHUD::DrawBallMarker(const AKicksBall* Ball, const AKicksAthleteCharac
 	{
 		const bool bOurs = (ActiveAthlete && Controller->GetTeamSide() == ActiveAthlete->GetTeamSide());
 		const FLinearColor Color = bOurs ? UKicksBrandTheme::GetNeonGreenColor() : UKicksBrandTheme::GetAwayRadarPinkColor();
-		DrawWorldCircle(Ground, KicksPitchConstants::BallRadiusCm + 14.0f, FVector::ForwardVector, FVector::RightVector, Color, 2.0f, 16);
+		DrawWorldCircle(Ground, KicksPitchConstants::BallRadiusCm + 10.0f, FVector::ForwardVector, FVector::RightVector, Color, 1.0f, 16);
 	}
 
 	// Sombra/ponto de chão quando a bola está no alto: ajuda a ler cavadinhas e cruzamentos.
@@ -468,20 +472,29 @@ void AKicksHUD::DrawControlsHint()
 		TEXT("Mover: LS / WASD    Sprint: RT / Shift    Proteger: LT / Ctrl"),
 		TEXT("Chute: B / Espaço (segure = força, toque de novo no impacto = Timing)"),
 		TEXT("Colocado: RB/E + chute    Cavadinha: LB/Q + chute    Passe: A/J    Enfiada: Y/K    Cruzamento: X/U"),
+		TEXT("Sem bola: B / Espaço desarme    LT+B / Ctrl+Espaço bote    X / U carrinho"),
 		TEXT("Dribles: RS / setas    Debug: console 'kicks.Debug 1'"),
 	};
 
 	UFont* Small = GEngine->GetSmallFont();
-	const int32 NumLines = UE_ARRAY_COUNT(Lines);
+	const bool bOffline = GetNetMode() == NM_Standalone;
+	const int32 NumLines = UE_ARRAY_COUNT(Lines) + (bOffline ? 1 : 0);
 	const float LineH = S(15.0f);
 	float Y = Canvas->ClipY - S(24.0f) - LineH * NumLines;
 	const float X = S(32.0f);
 
 	DrawPanel(X - S(8.0f), Y - S(6.0f), S(640.0f), LineH * NumLines + S(12.0f), FLinearColor(0.0f, 0.0f, 0.0f, 0.45f));
-	for (int32 i = 0; i < NumLines; ++i)
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Lines); ++i)
 	{
 		DrawTextLine(Lines[i], KicksHUDColors::Dim, X, Y, Small, 1.0f);
 		Y += LineH;
+	}
+	if (bOffline)
+	{
+		const TCHAR* Hint = ResolveTrainingGameMode()
+			? TEXT("M / Menu  Partida    T / View  Desafio    R  Repor bola    G  Goleiro")
+			: TEXT("M / Menu  Treino    Goleiro: segure R3 / F e mova com LS / WASD ou RS / setas");
+		DrawTextLine(Hint, UKicksBrandTheme::GetNeonGreenColor(), X, Y, Small, 1.0f);
 	}
 }
 
