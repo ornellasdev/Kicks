@@ -2,7 +2,7 @@
 	"FileVersion": 3,
 	"EngineAssociation": "5.9",
 	"Category": "",
-	"Description": "KICKS — Competitive Football Game (Your Skills. Your Game.)",
+	"Description": "KICKS — Competitive Football Game (Your Skills. Your Game.) | Unreal Engine 5.9.0 Preview 2",
 	"Modules": [
 		{
 			"Name": "Kicks",

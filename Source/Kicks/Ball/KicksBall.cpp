@@ -4,6 +4,9 @@
 #include "Components/StaticMeshComponent.h"
 #include "Core/KicksTypes.h"
 #include "Net/UnrealNetwork.h"
+#include "Kicks.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
 
 AKicksBall::AKicksBall()
 {
@@ -18,7 +21,6 @@ AKicksBall::AKicksBall()
 	CollisionSphere->InitSphereRadius(KicksPitchConstants::BallRadiusCm);
 	CollisionSphere->SetCollisionProfileName(TEXT("PhysicsActor"));
 	CollisionSphere->SetSimulatePhysics(true);
-	CollisionSphere->SetMassOverrideInKg(NAME_None, BallMassKg, true);
 	CollisionSphere->SetLinearDamping(0.12f);
 	CollisionSphere->SetAngularDamping(0.45f);
 	CollisionSphere->BodyInstance.bUseCCD = true;
@@ -27,6 +29,45 @@ AKicksBall::AKicksBall()
 	BallMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BallMesh"));
 	BallMesh->SetupAttachment(CollisionSphere);
 	BallMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	GoalFrameHitSound = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Audio/S_KicksPost.S_KicksPost")));
+}
+
+void AKicksBall::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (CollisionSphere)
+	{
+		CollisionSphere->SetMassOverrideInKg(NAME_None, BallMassKg, true);
+		CollisionSphere->CanCharacterStepUpOn = ECB_No;
+		CollisionSphere->SetNotifyRigidBodyCollision(true);
+		CollisionSphere->OnComponentHit.AddUniqueDynamic(this, &AKicksBall::HandleBallHit);
+	}
+}
+
+void AKicksBall::HandleBallHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit)
+{
+	if (!OtherActor || !OtherActor->ActorHasTag(TEXT("KicksGoalFrame")))
+	{
+		return;
+	}
+
+	const UWorld* World = GetWorld();
+	const float Now = World ? World->GetTimeSeconds() : 0.0f;
+	const float Speed = GetVelocity().Size();
+	if (Speed < GoalFrameHitMinSpeed || (Now - LastGoalFrameSoundTime) < 0.25f)
+	{
+		return;
+	}
+
+	LastGoalFrameSoundTime = Now;
+	UE_LOG(LogKicks, Log, TEXT("Bola: na trave (%s) a %.0f cm/s"), *OtherActor->GetName(), Speed);
+
+	if (USoundBase* Sound = GoalFrameHitSound.LoadSynchronous())
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, Sound, Hit.ImpactPoint, FMath::GetMappedRangeValueClamped(FVector2D(300.0f, 3000.0f), FVector2D(0.5f, 1.2f), Speed));
+	}
 }
 
 void AKicksBall::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -70,16 +111,18 @@ void AKicksBall::ApplyKickImpulse(
 		return;
 	}
 
+	// O Chaos pode adormecer a bola durante a carga de um chute parado.
+	CollisionSphere->WakeRigidBody();
 	if (bResetExistingVelocity)
 	{
-		CollisionSphere->SetPhysicsLinearVelocity(LinearVelocityImpulse, false);
+		CollisionSphere->AddImpulse(LinearVelocityImpulse - GetBallVelocity(), NAME_None, true);
 	}
 	else
 	{
 		CollisionSphere->AddVelocityChangeImpulseAtLocation(LinearVelocityImpulse, GetActorLocation());
 	}
 
-	if (!AngularSpinRadPerSec.IsNearlyZero())
+	if (bResetExistingVelocity || !AngularSpinRadPerSec.IsNearlyZero())
 	{
 		CollisionSphere->SetPhysicsAngularVelocityInRadians(AngularSpinRadPerSec, false);
 	}
@@ -106,6 +149,10 @@ void AKicksBall::SetControlledVelocity(const FVector& TargetVelocity, AKicksAthl
 		return;
 	}
 
+	if (!CollisionSphere->RigidBodyIsAwake() && TargetVelocity.SizeSquared2D() > 1.f)
+	{
+		CollisionSphere->WakeRigidBody();
+	}
 	CollisionSphere->SetPhysicsLinearVelocity(TargetVelocity, false);
 
 	if (ControllerAthlete)

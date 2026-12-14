@@ -11,6 +11,7 @@ class AKicksGameState;
 class AKicksTrainingGameMode;
 class UKicksShootingComponent;
 class UFont;
+class USoundBase;
 
 /**
  * HUD do protótipo jogável (Milestone "Arena 1v1", P0), desenhado em Canvas para funcionar sem nenhum asset:
@@ -51,7 +52,11 @@ protected:
 	float TimingResultDisplaySeconds = 1.4f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Kicks|HUD")
-	float ActiveCursorRadiusCm = 60.0f;
+	float ActiveCursorRadiusCm = 35.0f;
+
+	/** Apito/celebração tocado quando o placar muda (#7). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Kicks|HUD|Audio")
+	TSoftObjectPtr<USoundBase> GoalSound;
 
 private:
 	// --- Estado de feedback temporário ---
@@ -62,6 +67,8 @@ private:
 	EKicksTimingResult LastTimingResult = EKicksTimingResult::None;
 	float LastShotPower01 = 0.0f;
 	float TimingResultExpireTime = -1.0f;
+
+	int32 LastKnownTotalGoals = -1;
 
 	TWeakObjectPtr<UKicksShootingComponent> BoundShootingComponent;
 	TWeakObjectPtr<AKicksTrainingGameMode> BoundTrainingGameMode;

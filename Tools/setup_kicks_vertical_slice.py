@@ -39,8 +39,11 @@ def add_mapping(
     key_name: str,
     negate: bool = False,
     swizzle_yxz: bool = False,
+    triggers: list | None = None,
 ) -> None:
-    mapping = imc.map_key(action, make_key(key_name))
+    # map_key() devolve uma CÓPIA do FEnhancedActionKeyMapping: alterar o retorno não grava no IMC.
+    # Por isso os modificadores/gatilhos são escritos de volta no array DefaultKeyMappings.Mappings.
+    imc.map_key(action, make_key(key_name))
     modifiers = []
     if swizzle_yxz:
         swizzle = unreal.InputModifierSwizzleAxis(imc)
@@ -49,8 +52,21 @@ def add_mapping(
     if negate:
         neg = unreal.InputModifierNegate(imc)
         modifiers.append(neg)
+    if modifiers or triggers:
+        set_last_mapping_extras(imc, modifiers, triggers)
+
+
+def set_last_mapping_extras(imc: unreal.InputMappingContext, modifiers: list, triggers: list | None) -> None:
+    data = imc.get_editor_property("default_key_mappings")
+    mappings = list(data.get_editor_property("mappings"))
+    last = mappings[-1]
     if modifiers:
-        mapping.set_editor_property("modifiers", modifiers)
+        last.set_editor_property("modifiers", modifiers)
+    if triggers:
+        last.set_editor_property("triggers", triggers)
+    mappings[-1] = last
+    data.set_editor_property("mappings", mappings)
+    imc.set_editor_property("default_key_mappings", data)
 
 
 def setup_enhanced_input() -> dict:
@@ -119,6 +135,11 @@ def setup_enhanced_input() -> dict:
         for k in keys:
             add_mapping(imc, actions[prop_name], k)
 
+    # Cancelamento no gamepad (#10): LT + RT juntos (acorde com a ação de Sprint em RT).
+    chord = unreal.InputTriggerChordAction(imc)
+    chord.set_editor_property("chord_action", actions["SprintAction"])
+    add_mapping(imc, actions["CancelAction"], "Gamepad_LeftTrigger", triggers=[chord])
+
     EDITOR_ASSET.save_loaded_asset(imc)
     unreal.log("KICKS Setup: Enhanced Input (16 UInputActions + IMC_KicksGlobal) salvo.")
     return {"imc": imc, "actions": actions}
@@ -159,6 +180,161 @@ def create_solid_color_material(package_path: str, asset_name: str, r: float, g:
     return mat
 
 
+def create_goal_net_material(package_path: str, asset_name: str) -> unreal.Material:
+    """Rede da baliza (#8): translúcida, dupla face e com material físico que amortece a bola."""
+    full_path = f"{package_path}/{asset_name}"
+    if EDITOR_ASSET.does_asset_exist(full_path):
+        mat = EDITOR_ASSET.load_asset(full_path)
+        if unreal.MaterialEditingLibrary.get_num_material_expressions(mat) > 0:
+            return mat
+    else:
+        mat = ASSET_TOOLS.create_asset(asset_name, package_path, unreal.Material, unreal.MaterialFactoryNew())
+
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("two_sided", True)
+
+    color_expr = unreal.MaterialEditingLibrary.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -300, -100)
+    color_expr.set_editor_property("constant", unreal.LinearColor(0.95, 0.95, 0.95, 1.0))
+    unreal.MaterialEditingLibrary.connect_material_property(color_expr, "", unreal.MaterialProperty.MP_BASE_COLOR)
+
+    opacity_expr = unreal.MaterialEditingLibrary.create_material_expression(mat, unreal.MaterialExpressionConstant, -300, 120)
+    opacity_expr.set_editor_property("r", 0.28)
+    unreal.MaterialEditingLibrary.connect_material_property(opacity_expr, "", unreal.MaterialProperty.MP_OPACITY)
+
+    phys_path = f"{package_path}/PM_KicksGoalNet"
+    if EDITOR_ASSET.does_asset_exist(phys_path):
+        phys_mat = EDITOR_ASSET.load_asset(phys_path)
+    else:
+        phys_mat = ASSET_TOOLS.create_asset("PM_KicksGoalNet", package_path, unreal.PhysicalMaterial, unreal.PhysicalMaterialFactoryNew())
+    if phys_mat:
+        try_set_prop(phys_mat, ["restitution"], 0.05)
+        try_set_prop(phys_mat, ["friction"], 1.0)
+        try_set_prop(phys_mat, ["override_restitution_combine_mode"], True)
+        try:
+            try_set_prop(phys_mat, ["restitution_combine_mode"], unreal.PhysicalMaterialCombineMode.MIN)
+        except Exception:
+            pass
+        EDITOR_ASSET.save_loaded_asset(phys_mat)
+        try_set_prop(mat, ["phys_material"], phys_mat)
+
+    try:
+        unreal.MaterialEditingLibrary.recompile_material(mat)
+    except Exception as exc:
+        unreal.log_warning(f"KICKS Setup: compilacao do shader de {asset_name} adiada para o Editor ({exc}).")
+
+    EDITOR_ASSET.save_loaded_asset(mat)
+    return mat
+
+
+# ============================================================================
+# Áudio de feedback (#7): sons sintetizados aqui e importados como SoundWave em /Game/Audio.
+# Placeholders funcionais até existir sound design próprio; nenhum binário vai para o Git.
+# ============================================================================
+
+AUDIO_SAMPLE_RATE = 44100
+
+
+def _synth(duration_s, fn):
+    import math
+    import random
+    rng = random.Random(7)
+    n = int(duration_s * AUDIO_SAMPLE_RATE)
+    return [fn(i / AUDIO_SAMPLE_RATE, rng, math) for i in range(n)]
+
+
+def _thump(freq, decay, noise_amt, noise_decay):
+    def fn(t, rng, math):
+        body = math.sin(2.0 * math.pi * freq * t * (1.0 - 0.35 * t)) * math.exp(-t * decay)
+        click = (rng.random() * 2.0 - 1.0) * noise_amt * math.exp(-t * noise_decay)
+        return body + click
+    return fn
+
+
+def _audio_recipes():
+    def shot_perfect(t, rng, math):
+        base = _thump(85.0, 22.0, 0.55, 90.0)(t, rng, math)
+        chime_t = max(0.0, t - 0.04)
+        chime = (math.sin(2 * math.pi * 1318.5 * chime_t) + 0.7 * math.sin(2 * math.pi * 1975.5 * chime_t)) * 0.35 * math.exp(-chime_t * 7.0) if t > 0.04 else 0.0
+        return base + chime
+
+    def save(t, rng, math):
+        return (rng.random() * 2.0 - 1.0) * 0.8 * math.exp(-t * 45.0) + 0.6 * math.sin(2 * math.pi * 190.0 * t) * math.exp(-t * 30.0)
+
+    def post(t, rng, math):
+        partials = ((523.0, 1.0), (1412.0, 0.6), (2633.0, 0.35), (3870.0, 0.2))
+        ring = sum(a * math.sin(2 * math.pi * f * t) for f, a in partials) * math.exp(-t * 6.0)
+        return 0.45 * ring + 0.3 * (rng.random() * 2.0 - 1.0) * math.exp(-t * 120.0)
+
+    def tackle(t, rng, math):
+        env = min(1.0, t * 40.0) * math.exp(-t * 9.0)
+        return (rng.random() * 2.0 - 1.0) * 0.6 * env + 0.4 * math.sin(2 * math.pi * 110.0 * t) * math.exp(-t * 25.0)
+
+    def kickoff(t, rng, math):
+        # Single blown whistle, two resonances and a short breath tail.
+        tau = 2 * math.pi
+        phase = tau * (3090*t - 5.8*(1-math.exp(-45*t))) + 0.54*math.sin(tau*23*t)
+        env = min(1.0, t/0.025) * min(1.0, (0.64-t)/0.12)
+        return env * (math.sin(phase) + 0.46*math.sin(phase*1.064) + 0.07*rng.uniform(-1,1))
+
+    def whistle(t, rng, math):
+        vibrato = 1.0 + 0.012 * math.sin(2 * math.pi * 28.0 * t)
+        gate = 1.0 if (t < 0.32 or 0.42 < t < 1.05) else 0.0
+        env = gate * min(1.0, (t % 0.42) * 60.0)
+        tone = math.sin(2 * math.pi * 2750.0 * vibrato * t) + 0.25 * math.sin(2 * math.pi * 5500.0 * vibrato * t)
+        return 0.45 * tone * env + 0.05 * (rng.random() * 2.0 - 1.0) * gate
+
+    return {
+        "S_KicksKickoff": (0.64, kickoff),
+        "S_KicksPass": (0.18, _thump(140.0, 30.0, 0.35, 140.0)),
+        "S_KicksShot": (0.30, _thump(85.0, 22.0, 0.55, 90.0)),
+        "S_KicksShotPerfect": (0.55, shot_perfect),
+        "S_KicksSave": (0.22, save),
+        "S_KicksPost": (0.80, post),
+        "S_KicksTackle": (0.35, tackle),
+        "S_KicksGoal": (1.10, whistle),
+    }
+
+
+def _write_wav(path, samples):
+    import struct
+    import wave
+    peak = max(1e-6, max(abs(s) for s in samples))
+    gain = 0.89 / peak
+    with wave.open(path, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(AUDIO_SAMPLE_RATE)
+        wav.writeframes(b"".join(struct.pack("<h", int(max(-1.0, min(1.0, s * gain)) * 32767)) for s in samples))
+
+
+def setup_audio() -> None:
+    import os
+    audio_dir = "/Game/Audio"
+    ensure_dir(audio_dir)
+
+    temp_dir = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "KicksAudio")
+    os.makedirs(temp_dir, exist_ok=True)
+
+    tasks = []
+    for asset_name, (duration, fn) in _audio_recipes().items():
+        if EDITOR_ASSET.does_asset_exist(f"{audio_dir}/{asset_name}"):
+            continue
+        wav_path = os.path.join(temp_dir, f"{asset_name}.wav")
+        _write_wav(wav_path, _synth(duration, fn))
+        task = unreal.AssetImportTask()
+        task.set_editor_property("filename", wav_path)
+        task.set_editor_property("destination_path", audio_dir)
+        task.set_editor_property("destination_name", asset_name)
+        task.set_editor_property("automated", True)
+        task.set_editor_property("replace_existing", True)
+        task.set_editor_property("save", True)
+        tasks.append(task)
+
+    if tasks:
+        ASSET_TOOLS.import_asset_tasks(tasks)
+    unreal.log(f"KICKS Setup: Audio de feedback pronto em {audio_dir} ({len(tasks)} importados).")
+
+
 def setup_materials() -> dict:
     mat_dir = "/Game/Materials"
     ensure_dir(mat_dir)
@@ -170,7 +346,12 @@ def setup_materials() -> dict:
         "kit_home": create_solid_color_material(mat_dir, "M_KicksKitHome", 0.20, 0.04, 0.85, 0.55),
         "kit_away": create_solid_color_material(mat_dir, "M_KicksKitAway", 0.015, 0.015, 0.025, 0.60),
         "neon": create_solid_color_material(mat_dir, "M_KicksAccentNeon", 0.52, 1.0, 0.0, 0.30),
+        "net": create_goal_net_material(mat_dir, "M_KicksGoalNet"),
     }
+    # Os uniformes também pintam o manequim animado (#6): precisam valer para Skeletal Mesh.
+    for key in ("kit_home", "kit_away"):
+        if try_set_prop(mats[key], ["used_with_skeletal_mesh"], True):
+            EDITOR_ASSET.save_loaded_asset(mats[key])
     unreal.log("KICKS Setup: Materiais do Brand Guide v2.0 criados.")
     return mats
 
@@ -336,6 +517,22 @@ def spawn_box_mesh(
     return actor
 
 
+def add_center_marks(actor_subsys, material):
+    import math
+    segments, radius = 80, 915.0
+    length = 2 * (radius + 7) * math.tan(math.pi / segments)
+    for index in range(segments):
+        angle = math.tau * index / segments
+        line = spawn_box_mesh(actor_subsys, f"CenterArc_{index:02}",
+                              unreal.Vector(radius * math.cos(angle), radius * math.sin(angle), 0.5),
+                              unreal.Vector(0.14, length/100, 0.02), material)
+        line.set_actor_rotation(unreal.Rotator(yaw=math.degrees(angle)), False)
+        line.static_mesh_component.set_cast_shadow(False)
+    spot = spawn_box_mesh(actor_subsys, "CenterSpot", unreal.Vector(0, 0, 0.6),
+                          unreal.Vector(0.36, 0.36, 0.02), material, mesh_path="/Engine/BasicShapes/Cylinder")
+    spot.static_mesh_component.set_cast_shadow(False)
+
+
 def build_pitch_level(level_path: str, gamemode_bp: unreal.Blueprint, mats: dict) -> None:
     level_subsys = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     actor_subsys = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -444,6 +641,8 @@ def build_pitch_level(level_path: str, gamemode_bp: unreal.Blueprint, mats: dict
     spawn_box_mesh(actor_subsys, "Line_GoalAway", unreal.Vector(5250.0, 0.0, 0.5), unreal.Vector(line_t, 68.0, 0.02), mats["lines"])
     spawn_box_mesh(actor_subsys, "Line_Halfway", unreal.Vector(0.0, 0.0, 0.5), unreal.Vector(line_t, 68.0, 0.02), mats["lines"])
 
+    add_center_marks(actor_subsys, mats["lines"])
+
     # Grandes áreas (1650 x 4032 cm)
     for side_name, sign in [("Home", -1.0), ("Away", 1.0)]:
         box_front_x = sign * (5250.0 - 1650.0)
@@ -454,9 +653,25 @@ def build_pitch_level(level_path: str, gamemode_bp: unreal.Blueprint, mats: dict
 
         # Baliza oficial 3D (732 cm largura x 244 cm altura em X = ±5250)
         goal_x = sign * 5250.0
-        spawn_box_mesh(actor_subsys, f"GoalPost_Left_{side_name}", unreal.Vector(goal_x, -366.0, 122.0), unreal.Vector(0.14, 0.14, 2.44), mats["lines"], collision_profile="BlockAll")
-        spawn_box_mesh(actor_subsys, f"GoalPost_Right_{side_name}", unreal.Vector(goal_x, 366.0, 122.0), unreal.Vector(0.14, 0.14, 2.44), mats["lines"], collision_profile="BlockAll")
-        spawn_box_mesh(actor_subsys, f"GoalCrossbar_{side_name}", unreal.Vector(goal_x, 0.0, 244.0), unreal.Vector(0.14, 7.46, 0.14), mats["lines"], collision_profile="BlockAll")
+        frame = [
+            spawn_box_mesh(actor_subsys, f"GoalPost_Left_{side_name}", unreal.Vector(goal_x, -366.0, 122.0), unreal.Vector(0.14, 0.14, 2.44), mats["lines"], collision_profile="BlockAll"),
+            spawn_box_mesh(actor_subsys, f"GoalPost_Right_{side_name}", unreal.Vector(goal_x, 366.0, 122.0), unreal.Vector(0.14, 0.14, 2.44), mats["lines"], collision_profile="BlockAll"),
+            spawn_box_mesh(actor_subsys, f"GoalCrossbar_{side_name}", unreal.Vector(goal_x, 0.0, 244.0), unreal.Vector(0.14, 7.46, 0.14), mats["lines"], collision_profile="BlockAll"),
+        ]
+        for frame_actor in frame:
+            # AKicksBall toca o som de trave ao bater em atores com esta tag (#7).
+            frame_actor.set_editor_property("tags", [unreal.Name("KicksGoalFrame")])
+
+        # Rede (#8): fundo, laterais e teto atrás da linha. Profundidade de 260 cm, maior que o
+        # AKicksGoalVolume (240 cm), para o gol ser contado antes de a bola tocar o fundo.
+        net_depth = 260.0
+        net_t = 0.04  # 4 cm
+        back_x = sign * (5250.0 + net_depth)
+        mid_x = sign * (5250.0 + net_depth * 0.5)
+        spawn_box_mesh(actor_subsys, f"GoalNet_Back_{side_name}", unreal.Vector(back_x, 0.0, 122.0), unreal.Vector(net_t, 7.46, 2.44), mats["net"], collision_profile="BlockAll")
+        spawn_box_mesh(actor_subsys, f"GoalNet_Left_{side_name}", unreal.Vector(mid_x, -373.0, 122.0), unreal.Vector(net_depth / 100.0, net_t, 2.44), mats["net"], collision_profile="BlockAll")
+        spawn_box_mesh(actor_subsys, f"GoalNet_Right_{side_name}", unreal.Vector(mid_x, 373.0, 122.0), unreal.Vector(net_depth / 100.0, net_t, 2.44), mats["net"], collision_profile="BlockAll")
+        spawn_box_mesh(actor_subsys, f"GoalNet_Roof_{side_name}", unreal.Vector(mid_x, 0.0, 246.0), unreal.Vector(net_depth / 100.0, 7.46, net_t), mats["net"], collision_profile="BlockAll")
 
     # Placas LED da marca na lateral norte (+Y = 3850)
     spawn_box_mesh(actor_subsys, "LED_Board_North_Carbon", unreal.Vector(0.0, 3850.0, 55.0), unreal.Vector(102.0, 0.25, 1.1), mats["kit_away"], collision_profile="BlockAll")
@@ -488,6 +703,7 @@ def build_pitch_level(level_path: str, gamemode_bp: unreal.Blueprint, mats: dict
 def main() -> None:
     input_data = setup_enhanced_input()
     mats = setup_materials()
+    setup_audio()
     bps = setup_blueprints(input_data, mats)
 
     ensure_dir("/Game/Maps")

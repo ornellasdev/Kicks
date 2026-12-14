@@ -1,7 +1,8 @@
+import { type PlayerRequest, resolvePlayerId } from "./lib/kicksDomain";
 import { app, HttpRequest, HttpResponseInit, InvocationContext } from "@azure/functions";
 import { createClient } from "@supabase/supabase-js";
 
-interface PurchaseRequest {
+interface PurchaseRequest extends PlayerRequest {
   listingId?: string;
   buyerPlayFabId?: string;
   FunctionArgument?: { listingId?: string; buyerPlayFabId?: string };
@@ -101,7 +102,7 @@ async function executePlayFabAthleteItemTransfer(
 export async function purchaseMarketListing(req: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> {
   const body = (await req.json()) as PurchaseRequest;
   const listingId = body.FunctionArgument?.listingId || body.listingId;
-  const buyerPlayFabId = body.FunctionArgument?.buyerPlayFabId || body.buyerPlayFabId;
+  const buyerPlayFabId = resolvePlayerId(body, body.buyerPlayFabId);
 
   if (!listingId || !buyerPlayFabId) {
     return { status: 400, jsonBody: { error: "listingId e buyerPlayFabId sao obrigatorios." } };

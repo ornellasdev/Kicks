@@ -4,7 +4,11 @@
 #include "Characters/KicksAthleteCharacter.h"
 #include "Characters/KicksAttributeComponent.h"
 #include "Core/KicksGameState.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimInstance.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Kicks.h"
 #include "Net/UnrealNetwork.h"
 
 UKicksGoalkeeperComponent::UKicksGoalkeeperComponent()
@@ -27,9 +31,12 @@ void UKicksGoalkeeperComponent::SetIsGoalkeeperActive(bool bActive)
 	if (!bIsGoalkeeperActive)
 	{
 		GKState = EKicksGoalkeeperState::Idle;
+		StateTimerRemaining = 0.0f;
+		SaveCooldownRemaining = 0.0f;
+		PendingReactionTimer = 0.0f;
 		bHasPendingDive = false;
 		bWantsRushOut = false;
-		ManualMoveAxis = FVector2D::ZeroVector;
+		SetManualControl(false);
 	}
 	else if (GKState == EKicksGoalkeeperState::Idle)
 	{
@@ -43,9 +50,16 @@ void UKicksGoalkeeperComponent::SetDefendedGoalLocation(const FVector& NewGoalCe
 	CustomGoalCenter = NewGoalCenter;
 }
 
+void UKicksGoalkeeperComponent::SetManualControl(bool bEnabled)
+{
+	bManualControl = bEnabled;
+	ManualMoveAxis = FVector2D::ZeroVector;
+	bWantsRushOut = false;
+}
+
 void UKicksGoalkeeperComponent::SetManualMoveInput(const FVector2D& WorldMoveAxis)
 {
-	ManualMoveAxis = WorldMoveAxis;
+	if (bManualControl) ManualMoveAxis = WorldMoveAxis.SizeSquared() > 1.0 ? WorldMoveAxis.GetSafeNormal() : WorldMoveAxis;
 }
 
 void UKicksGoalkeeperComponent::SetRushingOut(bool bNewRushing)
@@ -57,17 +71,23 @@ void UKicksGoalkeeperComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
-	if (!bIsGoalkeeperActive)
+	if (!bIsGoalkeeperActive && !bStanceEnabled) return;
+	auto* GK = Cast<AKicksAthleteCharacter>(GetOwner());
+	if (!GK) return;
+	const bool bReady = bIsGoalkeeperActive && (GKState == EKicksGoalkeeperState::Positioning
+		|| GKState == EKicksGoalkeeperState::ManualMove);
+	if (bReady || bStanceEnabled) GK->UpdateKeeperStance(bReady);
+	bStanceEnabled = bReady;
+	if (!bIsGoalkeeperActive || !GK->HasAuthority()) return;
+
+	const auto* State = GetWorld()->GetGameState<AKicksGameState>();
+	if (State && State->GetMatchPhase() == EKicksMatchPhase::Kickoff)
 	{
+		GKState = EKicksGoalkeeperState::Positioning;
+		bHasPendingDive = false;
+		SaveCooldownRemaining = 0.f;
 		return;
 	}
-
-	AKicksAthleteCharacter* GK = Cast<AKicksAthleteCharacter>(GetOwner());
-	if (!GK || !GK->HasAuthority())
-	{
-		return;
-	}
-
 	if (SaveCooldownRemaining > 0.0f)
 	{
 		SaveCooldownRemaining = FMath::Max(0.0f, SaveCooldownRemaining - DeltaTime);
@@ -80,11 +100,33 @@ void UKicksGoalkeeperComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 	}
 
 	const FVector GoalCenter = ResolveDefendedGoalCenter(GK);
+	const float Infield = GetInfieldSign(GoalCenter);
+	// Uma colisão com o atacante também pode deslocar a cápsula entre atualizações.
+	FVector Position = GK->GetActorLocation();
+	if ((Position.X - GoalCenter.X) * Infield < MinLineClearance)
+	{
+		Position.X = GoalCenter.X + Infield * MinLineClearance;
+		GK->SetActorLocation(Position, false, nullptr, ETeleportType::TeleportPhysics);
+	}
 
 	if (GKState == EKicksGoalkeeperState::HoldingBall)
 	{
-		const FVector HoldLoc = GK->GetActorLocation() + (GK->GetActorForwardVector().GetSafeNormal2D() * 55.0f);
-		MatchBall->SetActorLocation(FVector(HoldLoc.X, HoldLoc.Y, KicksPitchConstants::BallRadiusCm + 2.0f));
+		if (MatchBall->GetCurrentControllerAthlete() != GK)
+		{
+			GKState = EKicksGoalkeeperState::Positioning;
+			return;
+		}
+		FVector HoldLoc = Position + FVector(Infield * 46.f, 0, 23);
+		const auto* Mesh = GK->GetMesh();
+		if (Mesh && GK->GetNetMode() != NM_DedicatedServer && Mesh->GetAnimInstance() && Mesh->GetAnimInstance()->IsAnyMontagePlaying())
+		{
+			const FVector Hands = (Mesh->GetSocketLocation(TEXT("hand_l")) + Mesh->GetSocketLocation(TEXT("hand_r"))) * 0.5;
+			HoldLoc = FMath::Lerp(HoldLoc, Hands, FMath::Clamp((StateTimerRemaining - 0.55f) / 0.22f, 0.f, 1.f));
+		}
+		// Mesmo na queda, as mãos não podem arrastar a bola para dentro da rede.
+		HoldLoc.X = GoalCenter.X + Infield * FMath::Max(45.0, (HoldLoc.X - GoalCenter.X) * Infield);
+		HoldLoc.Z = FMath::Max(HoldLoc.Z, double(KicksPitchConstants::BallRadiusCm + 2.f));
+		MatchBall->SetActorLocation(HoldLoc, false, nullptr, ETeleportType::TeleportPhysics);
 		MatchBall->SetControlledVelocity(FVector::ZeroVector, GK);
 
 		StateTimerRemaining -= DeltaTime;
@@ -92,6 +134,10 @@ void UKicksGoalkeeperComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 		{
 			GKState = EKicksGoalkeeperState::Positioning;
 			StateTimerRemaining = 0.0f;
+			if (bDistributeAfterHolding)
+			{
+				DistributeBall(GK, MatchBall, GoalCenter);
+			}
 		}
 		return;
 	}
@@ -109,7 +155,7 @@ void UKicksGoalkeeperComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 
 	if (GKState == EKicksGoalkeeperState::Diving)
 	{
-		MoveTowardsPoint(GK, DiveTargetLocation, 920.0f, DeltaTime, false);
+		MoveTowardsPoint(GK, DiveTargetLocation, 485.f, DeltaTime, false);
 		if (TryExecuteSave(GK, MatchBall, GoalCenter, SaveContactRadiusCm))
 		{
 			return;
@@ -142,7 +188,7 @@ void UKicksGoalkeeperComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 	const float RushNorm = AttrComp ? AttrComp->GetNormalizedGKRushSpeed() : 0.5f;
 	const bool bOneOnOneWall = AttrComp && AttrComp->HasPlayStyle(EKicksPlayStyle::OneOnOneWall);
 
-	if (bWantsRushOut)
+	if (bWantsRushOut && !bManualControl)
 	{
 		GKState = EKicksGoalkeeperState::RushingOut;
 		const float RushSpeed = FMath::Lerp(RushSpeedMin, RushSpeedMax, RushNorm) * (bOneOnOneWall ? 1.08f : 1.0f);
@@ -151,18 +197,24 @@ void UKicksGoalkeeperComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 		return;
 	}
 
-	if (!ManualMoveAxis.IsNearlyZero(0.12f))
+	if (bManualControl)
 	{
 		GKState = EKicksGoalkeeperState::ManualMove;
 		const float ManualSpeed = FMath::Lerp(ManualMoveSpeedMin, ManualMoveSpeedMax, RushNorm);
 		const FVector MoveDir(ManualMoveAxis.X, ManualMoveAxis.Y, 0.0f);
-		const FVector TargetLoc = GK->GetActorLocation() + (MoveDir.GetSafeNormal() * ManualSpeed * DeltaTime);
+		const FVector TargetLoc = GK->GetActorLocation() + (MoveDir * ManualSpeed * DeltaTime);
 		MoveTowardsPoint(GK, TargetLoc, ManualSpeed, DeltaTime, true);
 		FaceBall(GK, MatchBall, DeltaTime);
 		return;
 	}
 
 	GKState = EKicksGoalkeeperState::Positioning;
+	// O goleiro planta os pés no chute. Somente o mergulho pode corrigir a posição.
+	if (!MatchBall->GetCurrentControllerAthlete() && MatchBall->GetBallVelocity().X * Infield < -350.f)
+	{
+		GK->SetActorRotation(FVector(Infield, 0, 0).Rotation());
+		return;
+	}
 	UpdateAIPositioning(GK, MatchBall, GoalCenter, DeltaTime);
 }
 
@@ -207,24 +259,26 @@ void UKicksGoalkeeperComponent::MoveTowardsPoint(
 	const FVector CurrentLoc = GK->GetActorLocation();
 	FVector DesiredXY(TargetPoint.X, TargetPoint.Y, CurrentLoc.Z);
 
+	const FVector GoalCenter = ResolveDefendedGoalCenter(GK);
+	const float InfieldSign = GetInfieldSign(GoalCenter);
 	if (bClampToBox)
 	{
-		const FVector GoalCenter = ResolveDefendedGoalCenter(GK);
-		const float InfieldSign = GetInfieldSign(GoalCenter);
 		const float MinX = (InfieldSign > 0.0f) ? GoalCenter.X : (GoalCenter.X - ManualBoxLimitXCm);
 		const float MaxX = (InfieldSign > 0.0f) ? (GoalCenter.X + ManualBoxLimitXCm) : GoalCenter.X;
 		DesiredXY.X = FMath::Clamp(DesiredXY.X, MinX, MaxX);
 		DesiredXY.Y = FMath::Clamp(DesiredXY.Y, -ManualBoxLimitYCm, ManualBoxLimitYCm);
 	}
 
+	DesiredXY.X = GoalCenter.X + InfieldSign * FMath::Max(double(MinLineClearance), (DesiredXY.X - GoalCenter.X) * InfieldSign);
 	const FVector NextLoc = FMath::VInterpConstantTo(CurrentLoc, DesiredXY, DeltaTime, MaxSpeedCmPerSec);
 	GK->SetActorLocation(NextLoc, true);
 }
 
 void UKicksGoalkeeperComponent::FaceBall(AKicksAthleteCharacter* GK, const AKicksBall* Ball, float DeltaTime) const
 {
+	const float Infield = GetInfieldSign(ResolveDefendedGoalCenter(GK));
 	const FVector ToBallXY(
-		Ball->GetActorLocation().X - GK->GetActorLocation().X,
+		Infield * FMath::Max(100.0, Infield * (Ball->GetActorLocation().X - GK->GetActorLocation().X)),
 		Ball->GetActorLocation().Y - GK->GetActorLocation().Y,
 		0.0f
 	);
@@ -247,19 +301,18 @@ void UKicksGoalkeeperComponent::UpdateAIPositioning(
 	const float SpeedNorm = AttrComp ? AttrComp->GetNormalizedGKRushSpeed() : 0.5f;
 
 	const FVector BallLoc = Ball->GetActorLocation();
-	const FVector GoalToBall = FVector(BallLoc.X - GoalCenter.X, BallLoc.Y - GoalCenter.Y, 0.0f);
-	const float DistToGoal = GoalToBall.Size();
-	const FVector DirToBall = GoalToBall.GetSafeNormal();
-
-	const float DepthFactor = FMath::Clamp(DistToGoal / 4500.0f, 0.0f, 1.0f);
-	const float OptimalDepth = FMath::Lerp(GoalLineDepthMinCm, GoalLineDepthMaxCm, DepthFactor * FMath::Lerp(0.85f, 1.15f, PosNorm));
-
-	FVector IdealPos = GoalCenter + (DirToBall * OptimalDepth);
-	const float MaxLateral = KicksPitchConstants::GoalWidthCm * GoalWidthClampFactor;
-	IdealPos.Y = FMath::Clamp(IdealPos.Y, -MaxLateral, MaxLateral);
-
-	const float MoveSpeed = FMath::Lerp(340.0f, 520.0f, SpeedNorm);
-	MoveTowardsPoint(GK, IdealPos, MoveSpeed, DeltaTime, true);
+	const float Infield = GetInfieldSign(GoalCenter);
+	const float Depth = FMath::Max(0.f, float((BallLoc.X - GoalCenter.X) * Infield));
+	const float DepthFactor = FMath::Clamp(Depth / 3600.f, 0.f, 1.f);
+	const float OptimalDepth = FMath::Lerp(GoalLineDepthMinCm, GoalLineDepthMaxCm, DepthFactor);
+	const float Width = KicksPitchConstants::GoalWidthCm * GoalWidthClampFactor;
+	const float Offset = (BallLoc.Y - GoalCenter.Y) * OptimalDepth / FMath::Max(Depth, 480.f);
+	const float TargetY = FMath::Clamp(Offset * FMath::Lerp(0.70f, 1.f, PosNorm), -Width, Width);
+	const FVector IdealPos = GoalCenter + FVector(Infield * OptimalDepth, TargetY, 0);
+	if (FVector::Dist2D(IdealPos, GK->GetActorLocation()) > 22.f)
+	{
+		MoveTowardsPoint(GK, IdealPos, FMath::Lerp(165.f, 255.f, SpeedNorm), DeltaTime, true);
+	}
 	FaceBall(GK, Ball, DeltaTime);
 }
 
@@ -277,7 +330,7 @@ void UKicksGoalkeeperComponent::EvaluateIncomingShot(
 
 	const FVector BallVel = Ball->GetBallVelocity();
 	const float BallSpeed = BallVel.Size();
-	if (BallSpeed < ShotDetectMinSpeedCmPerSec)
+	if (Ball->GetCurrentControllerAthlete() || BallSpeed < ShotDetectMinSpeedCmPerSec)
 	{
 		bHasPendingDive = false;
 		return;
@@ -337,11 +390,17 @@ void UKicksGoalkeeperComponent::EvaluateIncomingShot(
 	DiveTargetLocation = PredictedIntercept;
 	PendingReactionTimer -= DeltaTime;
 
-	if (PendingReactionTimer <= 0.0f)
+	if (PendingReactionTimer <= 0.0f && TimeToPlane <= 0.36f)
 	{
 		bHasPendingDive = false;
 		GKState = EKicksGoalkeeperState::Diving;
 		StateTimerRemaining = DiveDurationSec;
+		const float Offset = PredictedY - GK->GetActorLocation().Y;
+		const int32 Side = FMath::Abs(Offset) < 65.f ? 0 : (Offset * InfieldSign > 0.f ? 1 : -1);
+		// O tronco e as mãos cobrem a parte final da distância lateral.
+		if (Side != 0) DiveTargetLocation.Y -= FMath::Sign(Offset) * FMath::Min(70.f, FMath::Abs(Offset));
+		GK->SetActorRotation(FVector(InfieldSign, 0, 0).Rotation());
+		GK->Multicast_StartSave(Side);
 	}
 }
 
@@ -358,31 +417,24 @@ bool UKicksGoalkeeperComponent::TryExecuteSave(
 
 	const FVector GKLoc = GK->GetActorLocation();
 	const FVector BallLoc = Ball->GetActorLocation();
-	const float Dist2D = FVector::Dist2D(GKLoc, BallLoc);
-	const float HeightDelta = FMath::Abs(BallLoc.Z - GKLoc.Z);
-
-	const UKicksAttributeComponent* AttrComp = GK->GetAttributeComponent();
-	const float DivingNorm = AttrComp ? AttrComp->GetNormalizedGKDivingReach() : 0.5f;
-	const float MaxSaveHeight = KicksPitchConstants::GoalHeightCm * FMath::Lerp(0.88f, 1.05f, DivingNorm);
-
-	if (Dist2D > EffectiveRadius || HeightDelta > MaxSaveHeight)
-	{
-		return false;
-	}
-
-	// Evita interferir quando o próprio goleiro já está em posse
-	if (Ball->GetCurrentControllerAthlete() == GK)
-	{
-		return false;
-	}
-
-	const float IncomingSpeed = Ball->GetBallVelocity().Size();
 	const float InfieldSign = GetInfieldSign(GoalCenter);
-	const bool bThreateningGoal = (Ball->GetBallVelocity().X * InfieldSign) < -120.0f
-		|| GKState == EKicksGoalkeeperState::RushingOut
-		|| GKState == EKicksGoalkeeperState::Diving;
+	const float Forward = (BallLoc.X - GKLoc.X) * InfieldSign;
+	const auto* Owner = Ball->GetCurrentControllerAthlete();
+	if (Forward < -KicksPitchConstants::BallRadiusCm || (Owner && Owner->GetTeamSide() == GK->GetTeamSide()))
+	{
+		return false;
+	}
 
-	if (!bThreateningGoal)
+	const auto* AttrComp = GK->GetAttributeComponent();
+	const float DivingNorm = AttrComp ? AttrComp->GetNormalizedGKDivingReach() : 0.5f;
+	const bool bDiving = GKState == EKicksGoalkeeperState::Diving;
+	const float MaxHeight = bDiving ? FMath::Lerp(177.f, 222.f, DivingNorm) : 165.f;
+	const float Reach = bDiving ? 84.f : EffectiveRadius;
+	if (FVector::Dist2D(GKLoc, BallLoc) > Reach || BallLoc.Z > MaxHeight) return false;
+
+	// Um drible em contato pode ser abafado mesmo com a bola quase parada.
+	const float IncomingSpeed = Ball->GetBallVelocity().Size();
+	if (!Owner && Ball->GetBallVelocity().X * InfieldSign >= -120.f && GKState != EKicksGoalkeeperState::RushingOut)
 	{
 		return false;
 	}
@@ -399,6 +451,10 @@ bool UKicksGoalkeeperComponent::TryExecuteSave(
 	const float HandlingNorm = AttrComp ? AttrComp->GetNormalizedGKHandling() : 0.5f;
 	const float CatchSpeedLimit = FMath::Lerp(1350.0f, 2050.0f, HandlingNorm);
 
+	if (GKState != EKicksGoalkeeperState::Diving)
+	{
+		GK->Multicast_StartSave(0);
+	}
 	SaveCooldownRemaining = 0.45f;
 	bHasPendingDive = false;
 
@@ -412,6 +468,7 @@ bool UKicksGoalkeeperComponent::TryExecuteSave(
 
 	if (IncomingSpeed <= CatchSpeedLimit)
 	{
+		GK->SetActorRotation(FVector(InfieldSign, 0, 0).Rotation());
 		Ball->SetControlledVelocity(FVector::ZeroVector, GK);
 		GKState = EKicksGoalkeeperState::HoldingBall;
 		StateTimerRemaining = HoldingBallDurationSec;
@@ -434,4 +491,60 @@ bool UKicksGoalkeeperComponent::TryExecuteSave(
 void UKicksGoalkeeperComponent::Multicast_OnGoalkeeperSave_Implementation(EKicksSaveResult SaveResult, float IncomingBallSpeed)
 {
 	OnGoalkeeperSave.Broadcast(SaveResult, IncomingBallSpeed);
+}
+
+void UKicksGoalkeeperComponent::DistributeBall(AKicksAthleteCharacter* GK, AKicksBall* Ball, const FVector& GoalCenter)
+{
+	if (!GK || !Ball || !GK->HasAuthority())
+	{
+		return;
+	}
+
+	const FVector GKLoc = GK->GetActorLocation();
+	const float InfieldSign = GetInfieldSign(GoalCenter);
+
+	// Companheiro livre mais próximo à frente do goleiro; senão, repõe na direção do meio-campo.
+	const AKicksAthleteCharacter* BestTarget = nullptr;
+	float BestDist = DistributionMaxTargetDistanceCm;
+	for (TActorIterator<AKicksAthleteCharacter> It(GetWorld()); It; ++It)
+	{
+		const AKicksAthleteCharacter* Candidate = *It;
+		if (!Candidate || Candidate == GK || Candidate->IsSentOff() || Candidate->GetTeamSide() != GK->GetTeamSide())
+		{
+			continue;
+		}
+
+		const FVector ToCandidate = Candidate->GetActorLocation() - GKLoc;
+		if ((ToCandidate.X * InfieldSign) < 300.0f)
+		{
+			continue; // só para frente
+		}
+
+		const float Dist = ToCandidate.Size2D();
+		if (Dist < BestDist)
+		{
+			BestDist = Dist;
+			BestTarget = Candidate;
+		}
+	}
+
+	FVector Dir;
+	if (BestTarget)
+	{
+		Dir = (BestTarget->GetActorLocation() - GKLoc).GetSafeNormal2D();
+	}
+	else
+	{
+		const float LateralY = FMath::Clamp(GKLoc.Y, -1200.0f, 1200.0f) + FMath::FRandRange(-600.0f, 600.0f);
+		Dir = FVector(InfieldSign * 2000.0f, LateralY - GKLoc.Y, 0.0f).GetSafeNormal2D();
+	}
+
+	// Leva a bola um pouco à frente para não colidir com a cápsula do goleiro.
+	const FVector ReleaseLoc = GKLoc + Dir * 70.0f;
+	Ball->ReleaseControl(GK);
+	Ball->SetActorLocation(FVector(ReleaseLoc.X, ReleaseLoc.Y, KicksPitchConstants::BallRadiusCm + 2.0f), false, nullptr, ETeleportType::TeleportPhysics);
+	Ball->ApplyKickImpulse((Dir * DistributionSpeedCmPerSec) + FVector(0.0f, 0.0f, DistributionLoftZ), FVector::ZeroVector, GK, 0.35f, true);
+	GK->SetActorRotation(FRotator(0.0f, Dir.Rotation().Yaw, 0.0f));
+
+	UE_LOG(LogKicks, Log, TEXT("Goleiro: reposição %s"), BestTarget ? *FString::Printf(TEXT("para %s"), *BestTarget->GetAthleteDisplayName()) : TEXT("para o meio-campo"));
 }

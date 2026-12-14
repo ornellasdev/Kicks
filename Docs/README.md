@@ -60,6 +60,8 @@ Documentação oficial de design do **KICKS**, um jogo de futebol competitivo de
 
 14. [14 — Prioridades do Protótipo Jogável (Arena 1v1)](./14-prioridades-prototipo-jogavel.md)
     - Diagnóstico do estado atual, backlog P0/P1/P2, roteiro de playtest e ordem de execução até o protótipo jogável.
+15. [15 — Guia de Ajuste de Game Feel](./15-guia-de-ajuste-game-feel.md)
+    - Onde mudar velocidade, chute, Timing, goleiro, bola, HUD, sons e animações direto nos Blueprints.
 
 ---
 

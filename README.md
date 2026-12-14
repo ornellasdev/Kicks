@@ -2,7 +2,7 @@
 
 > **Your Skills. Your Game.**
 
-**KICKS** é um jogo de futebol competitivo em desenvolvimento na **Unreal Engine 5 (C++ + Blueprints)**, projetado com foco em responsividade, física independente da bola, defesa 100% manual, alto teto mecânico e integridade competitiva (**Zero Pay-to-Win**).
+**KICKS** é um jogo de futebol competitivo em desenvolvimento na **Unreal Engine 5.9.0 Preview 2 (C++ + Blueprints)**, projetado com foco em responsividade, física independente da bola, defesa 100% manual, alto teto mecânico e integridade competitiva (**Zero Pay-to-Win**).
 
 ---
 
@@ -17,12 +17,42 @@
 
 ---
 
+## Jogar no Linux
+
+O jogo abre no treino contra o goleiro. Com a Unreal 5.9.0 Preview 2 instalada, use `Tools/launch_editor_linux.sh -game` após compilar o editor. Para gerar o pacote, execute `Tools/package_linux.sh`. Para jogar sem o editor, abra `Saved/StagedBuilds/Linux/Kicks.sh` mantendo as pastas ao lado dele.
+
+| Ação offline | Teclado | Controle |
+| --- | --- | --- |
+| Alternar entre treino e estádio | M | Menu |
+| Próximo desafio de treino | T | View |
+| Repor bola e recuperar stamina | R | — |
+| Ativar ou desativar goleiro no treino | G | — |
+| Controlar o próprio goleiro no estádio, sem a bola | Segurar F e mover com WASD ou setas | Segurar R3 e mover com qualquer analógico |
+| Mandar o goleiro sair, longe da bola | Segurar K | Segurar Y |
+| Mover e correr | WASD e Shift | Analógico esquerdo e RT |
+| Carregar e chutar | Segurar e soltar Espaço | Segurar e soltar B |
+| Chute colocado com bola | E + Espaço | RB + B |
+| Desarme em pé sem bola | Espaço | B |
+| Bote sem bola | Ctrl + Espaço | LT + B |
+| Carrinho sem bola | U | X |
+| Passe curto, enfiada ou cruzamento | J, K ou U | A, Y ou X |
+
+No estádio, aguarde dois segundos pelo apito. A bola fica na marca central e o relógio começa com o apito. Depois de um gol, a equipe que sofreu o gol dá a saída.
+
+Para manter o goleiro parado, segure F ou R3 e solte o direcional. Solte F ou R3 para voltar ao jogador de linha. Com a bola nos pés do jogador de linha, F ou R3 levanta a bola. No treino individual, só há goleiro adversário.
+
+Nos passes, aponte para o companheiro e segure o botão para dosar a força. Toques breves favorecem opções próximas. Segurar por 0,8 segundo dá força máxima. A enfiada busca o espaço à frente e o cruzamento ajusta o arco à distância. Sem companheiro no cone, vale a direção manual.
+
+O controle acompanha o jogador do seu time que domina a bola. Nos chutes normal e colocado, use a direção lateral para escolher o canto. Sem direção lateral, a mira favorece o canto oposto. A cavadinha continua manual.
+
+Para testar, execute `Tools/test_linux.sh`. O script compila o editor e roda os testes de regras, treino, animações e estádio sem interface gráfica. Os scripts usam a Preview 2 (CL 60738873). Se a instalação estiver em outro local, defina `UE_ENGINE` com o caminho da pasta `Engine`. Os testes do banco usam uma instância descartável e estão descritos em [Backend](./Backend/README.md).
+
 ## Documentação Oficial
 
 - **Game Design Document (GDD v1.1):** [`Docs/README.md`](./Docs/README.md)
 - **Brand Guide v2.0 (Identidade Visual & Mockups HTML):** [`Docs/Brand/kicks-brand-guide.html`](./Docs/Brand/kicks-brand-guide.html)
 - **Technical Design Document (TDD UE5 C++):** [`Docs/TDD/README.md`](./Docs/TDD/README.md)
-- **Guia de Compilação (UE 5.9.0 Preview) & Vertical Slice:** [`Docs/TDD/06-guia-compilacao-ue59-e-vertical-slice.md`](./Docs/TDD/06-guia-compilacao-ue59-e-vertical-slice.md)
+- **Guia de Compilação (UE 5.9.0 Preview 2) & Vertical Slice:** [`Docs/TDD/06-guia-compilacao-ue59-e-vertical-slice.md`](./Docs/TDD/06-guia-compilacao-ue59-e-vertical-slice.md)
 - **Prioridades do Protótipo Jogável (Arena 1v1):** [`Docs/14-prioridades-prototipo-jogavel.md`](./Docs/14-prioridades-prototipo-jogavel.md)
 - **Plano de Implementação da v0.1:** [`Docs/TDD/04-plano-implementacao-v01.md`](./Docs/TDD/04-plano-implementacao-v01.md)
 
@@ -32,7 +62,7 @@
 
 | Tecnologia | Uso |
 | :--- | :--- |
-| **Unreal Engine 5.9.0 Preview** | Engine principal (`BuildSettingsVersion.Latest`) |
+| **Unreal Engine 5.9.0 Preview 2** | Engine principal (`BuildSettingsVersion.V8`) |
 | **C++20** | Sistemas core (movimentação, física da bola, stamina, ações, rede, IA) |
 | **Blueprints / UMG** | Prototipagem, câmeras, animações e HUD |
 | **Blender** | Modelagem 3D |

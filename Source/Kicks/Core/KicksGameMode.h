@@ -86,6 +86,10 @@ protected:
 	void ResetBallToCenter(AKicksGameState* KicksGS);
 
 private:
+	void PrepareKickoff(AKicksGameState* State, EKicksTeamSide Side);
+	EKicksTeamSide KickoffSide = EKicksTeamSide::Home;
+	float KickoffRemaining = 0.f;
+
 	FTimerHandle GoalResetTimerHandle;
 	FTimerHandle HalfTimeTimerHandle;
 	FTimerHandle GoldenGoalTimerHandle;

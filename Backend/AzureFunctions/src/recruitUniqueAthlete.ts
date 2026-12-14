@@ -1,3 +1,4 @@
+import { type PlayerRequest, resolvePlayerId, COMPETITIVE_OUTFIELD_CAP } from "./lib/kicksDomain";
 import crypto from "node:crypto";
 import { app, HttpRequest, HttpResponseInit, InvocationContext } from "@azure/functions";
 import { createClient } from "@supabase/supabase-js";
@@ -7,10 +8,9 @@ const LAST_NAMES = ["Silva", "Santos", "Costa", "Oliveira", "Mendes", "Rocha", "
 const NATIONALITIES = ["BR", "AR", "PT", "ES", "FR", "DE", "JP", "GB"];
 const ROLES = ["GK", "CB", "LB", "RB", "CDM", "CM", "CAM", "LW", "RW", "ST"] as const;
 
-interface RecruitRequest {
+interface RecruitRequest extends PlayerRequest {
   playFabId?: string;
   packOrSourceId?: string;
-  CallerEntityProfile?: { LineEntity?: { Id?: string } };
   FunctionArgument?: { playFabId?: string; packOrSourceId?: string };
 }
 
@@ -107,7 +107,7 @@ async function grantAthleteToPlayFabInventory(playFabId: string, athleteUuid: st
 export async function recruitUniqueAthlete(req: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> {
   try {
     const body = (await req.json()) as RecruitRequest;
-    const playFabId = body.FunctionArgument?.playFabId || body.playFabId || body.CallerEntityProfile?.LineEntity?.Id;
+    const playFabId = resolvePlayerId(body, body.playFabId);
     if (!playFabId) {
       return { status: 400, jsonBody: { error: "playFabId obrigatorio." } };
     }
@@ -126,6 +126,7 @@ export async function recruitUniqueAthlete(req: HttpRequest, context: Invocation
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       const candidate = generateCandidateAthlete();
+      if (candidate.capPointsUsed > COMPETITIVE_OUTFIELD_CAP) continue;
       const { data, error } = await supabase
         .from("athletes")
         .insert({

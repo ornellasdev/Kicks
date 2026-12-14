@@ -7,6 +7,9 @@
 class AKicksAthleteCharacter;
 class USphereComponent;
 class UStaticMeshComponent;
+class UPrimitiveComponent;
+class USoundBase;
+struct FHitResult;
 
 /**
  * Bola independente do KICKS (Chaos Physics + Efeito Magnus + atrito consistente).
@@ -59,6 +62,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Kicks|Ball")
 	USphereComponent* GetCollisionSphere() const { return CollisionSphere; }
 
+	float GetMagnusCoefficient() const { return MagnusCoefficient; }
+
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Kicks|Ball")
 	TObjectPtr<USphereComponent> CollisionSphere;
@@ -85,6 +90,19 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Ball|Physics")
 	float GroundCheckToleranceCm = 6.0f;
 
+	/** Som ao bater na trave/travessão (atores com a tag KicksGoalFrame). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Ball|Audio")
+	TSoftObjectPtr<USoundBase> GoalFrameHitSound;
+
+	/** Velocidade mínima (cm/s) para o choque na trave soar. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Ball|Audio")
+	float GoalFrameHitMinSpeed = 300.0f;
+
+	virtual void BeginPlay() override;
+
+	UFUNCTION()
+	void HandleBallHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit);
+
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Ball")
 	TObjectPtr<AKicksAthleteCharacter> CurrentControllerAthlete;
 
@@ -94,6 +112,7 @@ protected:
 private:
 	TWeakObjectPtr<AKicksAthleteCharacter> LockedOutAthlete;
 	float ControlLockoutRemaining = 0.0f;
+	float LastGoalFrameSoundTime = -10.0f;
 
 	void ApplyAerodynamicsAndFriction(float DeltaTime);
 };

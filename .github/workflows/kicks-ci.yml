@@ -26,7 +26,7 @@ jobs:
           node-version: "22"
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: TypeScript typecheck
         run: npm run typecheck
@@ -47,7 +47,9 @@ jobs:
           set -euo pipefail
           for sql_file in Backend/Supabase/migrations/*.sql; do
             echo "Checking $sql_file..."
-            grep -q "ENABLE ROW LEVEL SECURITY" "$sql_file"
+            if grep -qi "CREATE TABLE" "$sql_file"; then
+              grep -q "ENABLE ROW LEVEL SECURITY" "$sql_file"
+            fi
             if grep -q "SECURITY DEFINER" "$sql_file"; then
               grep -q "SET search_path = ''" "$sql_file"
             fi

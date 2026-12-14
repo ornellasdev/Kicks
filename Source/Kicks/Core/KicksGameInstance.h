@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Core/KicksTypes.h"
 #include "Engine/GameInstance.h"
+#include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
 #include "KicksGameInstance.generated.h"
 
 /**
@@ -15,6 +16,9 @@ class KICKS_API UKicksGameInstance : public UGameInstance
 	GENERATED_BODY()
 
 public:
+	virtual void Init() override;
+	virtual void Shutdown() override;
+
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Session")
 	void SetActiveMatchType(EKicksMatchType NewMatchType) { ActiveMatchType = NewMatchType; }
 
@@ -52,6 +56,14 @@ public:
 	const FKicksArenaWeeklyRun& GetCachedArenaRun() const { return CachedArenaRun; }
 
 protected:
+	/**
+	 * No Linux o UE liga cada gamepad a um PlatformUser próprio (gamepad N -> usuário N).
+	 * Com só um jogador local, o controle que não for o "Gamepad 0" é descartado pelo viewport.
+	 * Quando ativo, todo gamepad conectado é roteado para o primeiro jogador local.
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Input")
+	bool bRouteAllGamepadsToFirstPlayer = true;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Kicks|Session")
 	EKicksMatchType ActiveMatchType = EKicksMatchType::Ranked1v1;
 
@@ -69,4 +81,10 @@ protected:
 
 	UPROPERTY(BlueprintReadOnly, Category = "Kicks|Arena")
 	FKicksArenaWeeklyRun CachedArenaRun;
+
+private:
+	void RouteGamepadsToFirstPlayer();
+	void HandleInputDeviceConnectionChange(EInputDeviceConnectionState NewState, FPlatformUserId PlatformUserId, FInputDeviceId InputDeviceId);
+
+	FDelegateHandle InputDeviceConnectionHandle;
 };

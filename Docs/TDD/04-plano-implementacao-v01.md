@@ -2,7 +2,7 @@
 
 ## 1. Objetivo da `v0.1`
 
-Entregar o **primeiro executável jogável em Unreal Engine 5.4/5.5** focado em uma única coisa feita com excelência: **sensação de movimentação responsiva de um atleta em um campo oficial, observado pela câmera competitiva ampla**, com a arquitetura C++ já limpa e pronta para a `v0.2` (física da bola).
+Entregar o **primeiro executável jogável em Unreal Engine 5.9.0 Preview 2** focado em uma única coisa feita com excelência: **sensação de movimentação responsiva de um atleta em um campo oficial, observado pela câmera competitiva ampla**, com a arquitetura C++ já limpa e pronta para a `v0.2` (física da bola).
 
 ---
 

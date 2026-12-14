@@ -16,6 +16,11 @@ class UKicksShootingComponent;
 class UKicksStaminaComponent;
 class UKicksTacticalAIComponent;
 class UMaterialInterface;
+class UAnimInstance;
+class UAnimMontage;
+class UAnimSequence;
+class USkeletalMesh;
+class USoundBase;
 
 /**
  * Atleta jogável do KICKS.
@@ -69,7 +74,7 @@ public:
 	void SetJockeyIntent(bool bWantsJockey);
 
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Input")
-	void PerformStandingTackleIntent();
+	void PerformStandingTackleIntent(bool bLunge = false);
 
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Input")
 	void PerformSlidingTackleIntent();
@@ -159,6 +164,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Kicks|Athlete|Visual")
 	void ApplyTeamKitVisuals();
 
+	// O início do gesto é independente do resultado da jogada.
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_SetShotWindUp(bool bStarting, float WindUpSeconds);
+
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_StartTackle(EKicksTackleType Type, float DurationSeconds, bool bLunge = false);
+
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_StartSave(int32 Side);
+
+	void UpdateKeeperStance(bool bReady);
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -175,6 +192,103 @@ protected:
 	/** Material de uniforme do time visitante (padrão: M_KicksKitAway do Brand Guide). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Visual")
 	TSoftObjectPtr<UMaterialInterface> AwayKitMaterial;
+
+	// --- Corpo animado (#6): manequim do template Third Person, aplicado em runtime se existir no projeto ---
+
+	/** Malha usada quando o Blueprint do atleta não define uma Skeletal Mesh própria. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Animation")
+	TSoftObjectPtr<USkeletalMesh> FallbackBodyMesh;
+
+	/** Anim Blueprint de locomoção (idle/corrida) para a malha acima. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Animation")
+	TSoftClassPtr<UAnimInstance> FallbackBodyAnimClass;
+
+	/** Esconde as formas greybox (cilindro/esfera) quando o corpo animado foi aplicado. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Animation")
+	bool bHideGreyboxWhenAnimated = true;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Kicks|Athlete|Animation")
+	TObjectPtr<UAnimSequence> ShotSequence;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> CatchSequence;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> ReadySequence;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimMontage> ReadyMontage;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> DiveLeftSequence;
+
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> DiveRightSequence;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Kicks|Athlete|Animation")
+	TObjectPtr<UAnimSequence> StandingSequence;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Kicks|Athlete|Animation")
+	TObjectPtr<UAnimSequence> SprintTackleSequence;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Kicks|Athlete|Animation")
+	TObjectPtr<UAnimSequence> SlidingSequence;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimMontage> ActiveShotAnimation;
+
+	UAnimMontage* PlayFootballAnimation(UAnimMontage* Override, UAnimSequence* Sequence, float Rate);
+
+	// Montagens opcionais para substituir as sequências do manequim.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Animation")
+	TObjectPtr<UAnimMontage> ShotMontage;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Animation")
+	TObjectPtr<UAnimMontage> PassMontage;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Animation")
+	TObjectPtr<UAnimMontage> TackleMontage;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Animation")
+	TObjectPtr<UAnimMontage> SlidingTackleMontage;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Animation")
+	TObjectPtr<UAnimMontage> SkillMoveMontage;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Animation")
+	TObjectPtr<UAnimMontage> GoalkeeperSaveMontage;
+
+	// --- Sons de feedback (#7) ---
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Audio")
+	TSoftObjectPtr<USoundBase> ShotSound;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Audio")
+	TSoftObjectPtr<USoundBase> PerfectTimingShotSound;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Audio")
+	TSoftObjectPtr<USoundBase> PassSound;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Audio")
+	TSoftObjectPtr<USoundBase> GoalkeeperSaveSound;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|Athlete|Audio")
+	TSoftObjectPtr<USoundBase> TackleSound;
+
+	void ApplyFallbackAnimatedBody();
+	void BindActionFeedback();
+	void PlayActionFeedback(UAnimMontage* Montage, const TSoftObjectPtr<USoundBase>& Sound, float VolumeMultiplier = 1.0f);
+
+	UFUNCTION()
+	void HandleShotExecutedFeedback(EKicksShotType ShotType, EKicksTimingResult TimingResult, float FinalPower01);
+
+	UFUNCTION()
+	void HandlePassExecutedFeedback(EKicksPassType PassType, float Power01);
+
+	UFUNCTION()
+	void HandleSkillMoveExecutedFeedback(EKicksSkillMoveType SkillMove, bool bSpamPenalized);
+
+	UFUNCTION()
+	void HandleGoalkeeperSaveFeedback(EKicksSaveResult SaveResult, float IncomingBallSpeed);
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Kicks|Athlete")
 	bool bIsHumanControlled = false;

@@ -4,8 +4,11 @@
 #include "Characters/KicksAthleteCharacter.h"
 #include "Characters/KicksAttributeComponent.h"
 #include "Core/KicksGameState.h"
+#include "Controllers/KicksTeamPlayerController.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
+#include "Net/UnrealNetwork.h"
+#include "Kicks.h"
 #include "Match/KicksRefereeManager.h"
 
 UKicksPassingComponent::UKicksPassingComponent()
@@ -14,11 +17,18 @@ UKicksPassingComponent::UKicksPassingComponent()
 	SetIsReplicatedByDefault(true);
 }
 
+void UKicksPassingComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(UKicksPassingComponent, bIsCharging);
+	DOREPLIFETIME(UKicksPassingComponent, CurrentPower01);
+}
+
 void UKicksPassingComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
-	if (!bIsCharging)
+	if (!bIsCharging || !GetOwner()->HasAuthority())
 	{
 		return;
 	}
@@ -121,7 +131,10 @@ void UKicksPassingComponent::ExecutePass(const FKicksPassRequest& Request)
 		ManualDir = Athlete->GetActorForwardVector().GetSafeNormal2D();
 	}
 
-	const FVector AssistedDir = FindSemiAssistedDirection(Athlete, ManualDir, Request.PassType, Request.Power01);
+	AKicksAthleteCharacter* Receiver = nullptr;
+	const FVector Target = FindPassTarget(Athlete, BallLoc, ManualDir, Request.PassType, Request.Power01, Receiver);
+	const FVector AssistedDir = Receiver ? (Target - BallLoc).GetSafeNormal2D() : ManualDir;
+	const float Range = Receiver ? FVector::Dist2D(BallLoc, Target) : 0.f;
 
 	const UKicksAttributeComponent* AttrComp = Athlete->GetAttributeComponent();
 	const float ShortPassNorm = AttrComp ? AttrComp->GetNormalizedShortPassing() : 0.5f;
@@ -143,8 +156,13 @@ void UKicksPassingComponent::ExecutePass(const FKicksPassRequest& Request)
 	}
 	MaxErrorDeg *= FMath::Lerp(1.25f, 0.9f, WeakFootMult);
 
+	if (Receiver)
+	{
+		// Limita o erro lateral para manter a bola ao alcance do receptor.
+		MaxErrorDeg = FMath::Min(MaxErrorDeg, FMath::RadiansToDegrees(FMath::Atan2(28.f, Range)));
+	}
 	const float YawErrorDeg = FMath::FRandRange(-MaxErrorDeg, MaxErrorDeg);
-	const FVector FinalDir = AssistedDir.RotateAngleAxis(YawErrorDeg, FVector::UpVector).GetSafeNormal2D();
+	FVector FinalDir = AssistedDir.RotateAngleAxis(YawErrorDeg, FVector::UpVector).GetSafeNormal2D();
 
 	// Velocidade, elevação e spin conforme o tipo de passe
 	const float Power01 = FMath::Clamp(Request.Power01, 0.12f, 1.0f);
@@ -164,7 +182,7 @@ void UKicksPassingComponent::ExecutePass(const FKicksPassRequest& Request)
 		HorizontalSpeed = FMath::Lerp(ThroughPassMinSpeed, ThroughPassMaxSpeed, Power01) * FMath::Lerp(0.93f, 1.08f, LongPassNorm);
 		LoftSpeedZ = 45.0f;
 		const float SideSign = (FVector::CrossProduct(BodyForward, FinalDir).Z >= 0.0f) ? 1.0f : -1.0f;
-		float SpinZ = SideSign * FMath::Lerp(8.0f, 20.0f, VisionCurveNorm) * Power01;
+		float SpinZ = SideSign * FMath::Lerp(1.f, 3.f, VisionCurveNorm) * Power01;
 		if (bIncisivePlayStyle)
 		{
 			SpinZ *= 1.25f;
@@ -178,9 +196,27 @@ void UKicksPassingComponent::ExecutePass(const FKicksPassRequest& Request)
 		HorizontalSpeed = FMath::Lerp(CrossMinSpeed, CrossMaxSpeed, Power01) * FMath::Lerp(0.92f, 1.08f, LongPassNorm);
 		LoftSpeedZ = FMath::Lerp(CrossMinLoftZ, CrossMaxLoftZ, Power01);
 		const float SideSign = (FVector::CrossProduct(BodyForward, FinalDir).Z >= 0.0f) ? 1.0f : -1.0f;
-		SpinRad = FVector(0.0f, 0.0f, SideSign * FMath::Lerp(12.0f, 26.0f, VisionCurveNorm));
+		SpinRad = FVector(0.0f, 0.0f, SideSign * FMath::Lerp(2.f, 4.f, VisionCurveNorm));
 		break;
 	}
+	}
+
+	if (Receiver)
+	{
+		// A distância compensa as perdas por arrasto. A carga controla a velocidade de chegada.
+		const bool bCross = Request.PassType == EKicksPassType::Cross;
+		// No gramado, parte do impulso inicial vira rotação antes do rolamento.
+		const float RequiredSpeed = bCross
+			? FMath::Sqrt(2.f * 340.f * Range) + Range * 0.18f
+			: FMath::Sqrt(2.f * 480.f * Range) + Range * 0.325f;
+		HorizontalSpeed = FMath::Max(HorizontalSpeed, RequiredSpeed * (0.93f + 0.34f * Power01));
+		if (bCross)
+		{
+			const float Flight = FMath::Clamp(Range / HorizontalSpeed * (1.f + 0.00014f * Range), 0.38f, 2.1f);
+			LoftSpeedZ = 0.55f * FMath::Abs(GetWorld()->GetGravityZ()) * Flight + 50.f / Flight;
+			const float Bend = MatchBall->GetMagnusCoefficient() * SpinRad.Z * Flight * 0.42f;
+			FinalDir = FinalDir.RotateAngleAxis(-FMath::RadiansToDegrees(Bend), FVector::UpVector);
+		}
 	}
 
 	if (UKicksBallControlComponent* BallControl = Athlete->GetBallControlComponent())
@@ -190,12 +226,27 @@ void UKicksPassingComponent::ExecutePass(const FKicksPassRequest& Request)
 
 	const FVector LaunchVelocity = (FinalDir * HorizontalSpeed) + FVector(0.0f, 0.0f, LoftSpeedZ);
 	MatchBall->ApplyKickImpulse(LaunchVelocity, SpinRad, Athlete, 0.22f, true);
+	UE_LOG(LogKicks, Log, TEXT("Passe %s carga=%.2f velocidade=%.0f cm/s alvo=%s distância=%.0f cm"),
+		*UEnum::GetValueAsString(Request.PassType), Power01, HorizontalSpeed, *GetNameSafe(Receiver), Range);
+	Multicast_OnPassExecuted(Request.PassType, Request.Power01);
 
 	if (const UWorld* World = GetWorld())
 	{
 		if (AKicksGameState* KicksGS = World->GetGameState<AKicksGameState>())
 		{
 			KicksGS->RecordTeamPass(Athlete->GetTeamSide());
+			if (Receiver && Athlete->IsHumanControlled())
+			{
+				for (auto It = World->GetPlayerControllerIterator(); It; ++It)
+				{
+					auto* PC = Cast<AKicksTeamPlayerController>(It->Get());
+					if (PC && PC->GetActiveAthlete() == Athlete)
+					{
+						PC->SetActiveAthlete(Receiver);
+						break;
+					}
+				}
+			}
 
 			if (AKicksRefereeManager* Referee = KicksGS->GetRefereeManager())
 			{
@@ -217,50 +268,47 @@ AKicksBall* UKicksPassingComponent::ResolveMatchBall() const
 	return nullptr;
 }
 
-FVector UKicksPassingComponent::FindSemiAssistedDirection(
+FVector UKicksPassingComponent::FindPassTarget(
 	const AKicksAthleteCharacter* Passer,
+	const FVector& BallLocation,
 	const FVector& ManualAimDir,
 	EKicksPassType PassType,
-	float Power01) const
+	float Power01,
+	AKicksAthleteCharacter*& Receiver) const
 {
 	const UWorld* World = GetWorld();
 	if (!World || !Passer || Passer->GetTeamSide() == EKicksTeamSide::None)
 	{
-		return ManualAimDir;
+		return FVector::ZeroVector;
 	}
 
 	TArray<AActor*> FoundAthletes;
 	UGameplayStatics::GetAllActorsOfClass(World, AKicksAthleteCharacter::StaticClass(), FoundAthletes);
 
-	const float HalfConeDeg = (PassType == EKicksPassType::Cross) ? CrossAssistHalfAngleDeg : SemiAssistHalfAngleDeg;
+	const float HalfConeDeg = (PassType == EKicksPassType::Cross) ? CrossAssistHalfAngleDeg : AssistHalfAngleDeg;
 	const float CosThreshold = FMath::Cos(FMath::DegreesToRadians(HalfConeDeg));
-	const FVector PasserLoc = Passer->GetActorLocation();
 
-	const AKicksAthleteCharacter* BestCandidate = nullptr;
+
+	Receiver = nullptr;
 	float BestScore = TNumericLimits<float>::Max();
 	FVector BestTargetPoint = FVector::ZeroVector;
 
 	// Distância desejada aproximada pela barra de força (ajuda a distinguir passe curto de passe longo na mesma linha)
-	const float DesiredDistCm = FMath::Lerp(600.0f, MaxPassDistanceCm * 0.85f, Power01);
+	const bool bShort = PassType == EKicksPassType::Short;
+	const float DesiredDistCm = FMath::Lerp(bShort ? 250.f : 500.f, bShort ? 2800.f : MaxPassDistanceCm, Power01);
 
 	for (AActor* Actor : FoundAthletes)
 	{
-		const AKicksAthleteCharacter* Candidate = Cast<AKicksAthleteCharacter>(Actor);
-		if (!Candidate || Candidate == Passer || Candidate->GetTeamSide() != Passer->GetTeamSide())
+		AKicksAthleteCharacter* Candidate = Cast<AKicksAthleteCharacter>(Actor);
+		if (!Candidate || Candidate == Passer || Candidate->IsHidden() || Candidate->IsSentOff() || Candidate->IsGoalkeeper() || Candidate->GetTeamSide() != Passer->GetTeamSide())
 		{
 			continue;
 		}
 
-		FVector TargetPoint = Candidate->GetActorLocation();
-		if (PassType == EKicksPassType::Through)
-		{
-			const FVector CandidateVelXY(Candidate->GetVelocity().X, Candidate->GetVelocity().Y, 0.0f);
-			TargetPoint += CandidateVelXY * FMath::Lerp(0.25f, 0.60f, Power01);
-		}
-
-		const FVector ToTargetXY(TargetPoint.X - PasserLoc.X, TargetPoint.Y - PasserLoc.Y, 0.0f);
+		const FVector TargetPoint = Candidate->GetActorLocation();
+		const FVector ToTargetXY(TargetPoint.X - BallLocation.X, TargetPoint.Y - BallLocation.Y, 0.0f);
 		const float Dist = ToTargetXY.Size();
-		if (Dist < MinPassDistanceCm || Dist > MaxPassDistanceCm)
+		if (Dist < MinPassDistanceCm || Dist > FMath::Min(MaxPassDistanceCm, DesiredDistCm * 1.6f + 850.f))
 		{
 			continue;
 		}
@@ -273,23 +321,41 @@ FVector UKicksPassingComponent::FindSemiAssistedDirection(
 		}
 
 		// Pontuação combinando alinhamento angular (peso principal) e aderência à força escolhida
-		const float AnglePenalty = (1.0f - Alignment) * 4000.0f;
-		const float DistPenalty = FMath::Abs(Dist - DesiredDistCm) * 0.25f;
+		const float AnglePenalty = (1.0f - Alignment) * 2400.f;
+		const float DistPenalty = FMath::Abs(Dist - DesiredDistCm) * 0.65f;
 		const float Score = AnglePenalty + DistPenalty;
 
 		if (Score < BestScore)
 		{
 			BestScore = Score;
-			BestCandidate = Candidate;
+			Receiver = Candidate;
 			BestTargetPoint = TargetPoint;
 		}
 	}
 
-	if (!BestCandidate)
+	if (!Receiver)
 	{
-		return ManualAimDir;
+		return FVector::ZeroVector;
 	}
 
-	const FVector TargetDir = FVector(BestTargetPoint.X - PasserLoc.X, BestTargetPoint.Y - PasserLoc.Y, 0.0f).GetSafeNormal();
-	return FMath::Lerp(ManualAimDir, TargetDir, SemiAssistBlendWeight).GetSafeNormal2D();
+	const FVector Velocity = Receiver->GetVelocity().GetClampedToMaxSize2D(650.f);
+	const float Distance = FVector::Dist2D(BallLocation, BestTargetPoint);
+	const float LeadTime = FMath::Clamp(Distance / 2000.f, 0.1f, 0.55f);
+	if (PassType == EKicksPassType::Through)
+	{
+		const FVector Run = Velocity.Size2D() > 150.f ? Velocity.GetSafeNormal2D() : ManualAimDir;
+		BestTargetPoint += Run * FMath::Lerp(100.f, 540.f, Power01);
+	}
+	else
+	{
+		BestTargetPoint += Velocity * LeadTime;
+	}
+	BestTargetPoint.X = FMath::Clamp(BestTargetPoint.X, -KicksPitchConstants::HalfLengthCm + 60.f, KicksPitchConstants::HalfLengthCm - 60.f);
+	BestTargetPoint.Y = FMath::Clamp(BestTargetPoint.Y, -KicksPitchConstants::HalfWidthCm + 60.f, KicksPitchConstants::HalfWidthCm - 60.f);
+	return BestTargetPoint;
+}
+
+void UKicksPassingComponent::Multicast_OnPassExecuted_Implementation(EKicksPassType PassType, float Power01)
+{
+	OnPassExecuted.Broadcast(PassType, Power01);
 }

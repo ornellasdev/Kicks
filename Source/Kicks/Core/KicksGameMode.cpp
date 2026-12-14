@@ -12,6 +12,7 @@
 #include "Core/KicksTypes.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Goalkeeper/KicksGoalkeeperComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Match/KicksArenaSystem.h"
@@ -59,7 +60,7 @@ void AKicksGameMode::BeginPlay()
 		{
 			KicksGS->SetMatchClockState(0.0f, EKicksMatchHalf::FirstHalf);
 		}
-		KicksGS->SetMatchPhase(EKicksMatchPhase::Playing);
+		PrepareKickoff(KicksGS, EKicksTeamSide::Home);
 	}
 }
 
@@ -210,6 +211,16 @@ void AKicksGameMode::Tick(float DeltaTime)
 	}
 
 	const EKicksMatchPhase CurrentPhase = KicksGS->GetMatchPhase();
+	if (CurrentPhase == EKicksMatchPhase::Kickoff)
+	{
+		KickoffRemaining -= DeltaTime;
+		if (KickoffRemaining <= 0.f)
+		{
+			KicksGS->Multicast_KickoffWhistle();
+			KicksGS->SetMatchPhase(EKicksMatchPhase::Playing);
+		}
+		return;
+	}
 	const bool bIsStoppagePhase = (CurrentPhase == EKicksMatchPhase::SetPiece
 		|| CurrentPhase == EKicksMatchPhase::GoalScored
 		|| CurrentPhase == EKicksMatchPhase::HalfTime);
@@ -332,6 +343,7 @@ void AKicksGameMode::RegisterGoalScored(EKicksTeamSide ScoringTeam, AKicksAthlet
 		return;
 	}
 
+	KickoffSide = ScoringTeam == EKicksTeamSide::Home ? EKicksTeamSide::Away : EKicksTeamSide::Home;
 	KicksGS->SetMatchPhase(EKicksMatchPhase::GoalScored);
 
 	if (UWorld* World = GetWorld())
@@ -344,6 +356,23 @@ void AKicksGameMode::RegisterGoalScored(EKicksTeamSide ScoringTeam, AKicksAthlet
 			GoalResetDelaySeconds,
 			false
 		);
+	}
+}
+
+void AKicksGameMode::PrepareKickoff(AKicksGameState* State, EKicksTeamSide Side)
+{
+	KickoffSide = Side;
+	KickoffRemaining = 2.f;
+	State->SetMatchPhase(EKicksMatchPhase::Kickoff);
+	ResetBallToCenter(State);
+	PositionTeamsForKickoff();
+	for (auto It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		auto* PC = Cast<AKicksTeamPlayerController>(It->Get());
+		if (!PC || !PC->GetActiveAthlete()) continue;
+		const auto* Team = State->GetTeamManager(PC->GetActiveAthlete()->GetTeamSide());
+		if (auto* Forward = FindStartingAthleteForTeam(Team)) PC->SetActiveAthlete(Forward);
+		PC->SnapCameraToTargets();
 	}
 }
 
@@ -360,7 +389,7 @@ void AKicksGameMode::PositionTeamsForKickoff()
 		return;
 	}
 
-	auto PositionTeam = [](const AKicksTeamManager* Manager, EKicksTeamSide Side)
+	auto PositionTeam = [this](const AKicksTeamManager* Manager, EKicksTeamSide Side)
 	{
 		if (!Manager)
 		{
@@ -371,6 +400,7 @@ void AKicksGameMode::PositionTeamsForKickoff()
 		const float OwnGoalX = -AttackSign * KicksPitchConstants::HalfLengthCm;
 		const TArray<FKicksFormationSlot> Slots = AKicksTeamManager::GetFormationSlots(Manager->GetActivePlanConfig().Formation);
 
+		const auto* Forward = FindStartingAthleteForTeam(Manager);
 		for (AKicksAthleteCharacter* Athlete : Manager->GetRoster())
 		{
 			if (!Athlete || Athlete->IsSentOff())
@@ -381,8 +411,20 @@ void AKicksGameMode::PositionTeamsForKickoff()
 			const int32 SlotIdx = FMath::Clamp(Athlete->GetFormationSlotIndex(), 0, Slots.Num() - 1);
 			// No kickoff cada equipe permanece exclusivamente no próprio campo (NormX <= 0.46)
 			const float KickoffNormX = FMath::Min(Slots[SlotIdx].NormalizedAnchor.X * 0.62f, 0.46f);
-			const float WorldX = OwnGoalX + (AttackSign * KickoffNormX * KicksPitchConstants::PitchLengthCm);
-			const float WorldY = Slots[SlotIdx].NormalizedAnchor.Y * KicksPitchConstants::HalfWidthCm;
+			float WorldX = OwnGoalX + (AttackSign * KickoffNormX * KicksPitchConstants::PitchLengthCm);
+			float WorldY = Slots[SlotIdx].NormalizedAnchor.Y * KicksPitchConstants::HalfWidthCm;
+			if (Athlete == Forward)
+			{
+				WorldX = -AttackSign * (Side == KickoffSide ? 65.f : 1000.f);
+				WorldY = 0.f;
+			}
+			if (Side != KickoffSide && FVector2D(WorldX, WorldY).Size() < KicksPitchConstants::CenterCircleRadiusCm + 40.f)
+			{
+				WorldX = -AttackSign * 1100.f;
+			}
+			Athlete->GetCharacterMovement()->StopMovementImmediately();
+			Athlete->ConsumeMovementInputVector();
+			Athlete->ApplyMoveIntent(FVector2D::ZeroVector);
 
 			Athlete->SetSprintIntent(false);
 			Athlete->SetShieldIntent(false);
@@ -601,8 +643,8 @@ AKicksAthleteCharacter* AKicksGameMode::FindStartingAthleteForTeam(const AKicksT
 			Fallback = Candidate;
 		}
 
-		// Prioriza atacante/meia ofensivo (slot 9 ou >= 8) para iniciar o kickoff
-		if (Candidate->GetFormationSlotIndex() >= 8)
+		// Prioriza atacante/meia ofensivo (slot 9) para iniciar o kickoff
+		if (Candidate->GetFormationSlotIndex() == 9)
 		{
 			return Candidate;
 		}
@@ -628,6 +670,7 @@ void AKicksGameMode::ResetBallToCenter(AKicksGameState* KicksGS)
 			}
 		}
 
+		MatchBall->ReleaseControl(nullptr);
 		MatchBall->SetActorLocation(FVector(0.0f, 0.0f, KicksPitchConstants::BallRadiusCm + 2.0f), false, nullptr, ETeleportType::TeleportPhysics);
 		if (USphereComponent* Sphere = MatchBall->GetCollisionSphere())
 		{
@@ -650,9 +693,7 @@ void AKicksGameMode::ResetBallAfterGoal()
 		return;
 	}
 
-	ResetBallToCenter(KicksGS);
-	PositionTeamsForKickoff();
-	KicksGS->SetMatchPhase(EKicksMatchPhase::Playing);
+	PrepareKickoff(KicksGS, KickoffSide);
 }
 
 void AKicksGameMode::StartSecondHalf()
@@ -668,10 +709,8 @@ void AKicksGameMode::StartSecondHalf()
 		return;
 	}
 
-	ResetBallToCenter(KicksGS);
-	PositionTeamsForKickoff();
 	KicksGS->SetMatchClockState(KicksGS->GetHalfDurationSeconds(), EKicksMatchHalf::SecondHalf);
-	KicksGS->SetMatchPhase(EKicksMatchPhase::Playing);
+	PrepareKickoff(KicksGS, EKicksTeamSide::Away);
 }
 
 void AKicksGameMode::StartGoldenGoal()
@@ -687,10 +726,8 @@ void AKicksGameMode::StartGoldenGoal()
 		return;
 	}
 
-	ResetBallToCenter(KicksGS);
-	PositionTeamsForKickoff();
 	KicksGS->SetMatchClockState(KicksGS->GetHalfDurationSeconds() * 2.0f, EKicksMatchHalf::GoldenGoal);
-	KicksGS->SetMatchPhase(EKicksMatchPhase::Playing);
+	PrepareKickoff(KicksGS, EKicksTeamSide::Home);
 }
 
 void AKicksGameMode::ReportFinalMatchResultToPlayFab(const AKicksGameState* KicksGS)

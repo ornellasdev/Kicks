@@ -4,12 +4,17 @@
 #include "Camera/KicksCameraRig.h"
 #include "Characters/KicksAthleteCharacter.h"
 #include "Core/KicksGameMode.h"
+#include "Core/KicksTrainingGameMode.h"
+#include "Core/KicksGameInstance.h"
+#include "Match/KicksTrainingChallengeComponent.h"
 #include "Core/KicksGameState.h"
 #include "Core/KicksPlayerState.h"
 #include "Core/KicksTypes.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
 #include "Goalkeeper/KicksGoalkeeperComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
@@ -36,13 +41,8 @@ void AKicksTeamPlayerController::BeginPlay()
 
 	if (IsLocalController())
 	{
-		if (UEnhancedInputLocalPlayerSubsystem* InputSubsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
-		{
-			if (GlobalMappingContext)
-			{
-				InputSubsystem->AddMappingContext(GlobalMappingContext, 0);
-			}
-		}
+		EnsureGlobalMappingContext();
+		FocusGameViewport();
 
 		if (const UWorld* World = GetWorld())
 		{
@@ -56,6 +56,58 @@ void AKicksTeamPlayerController::BeginPlay()
 	}
 }
 
+void AKicksTeamPlayerController::EnsureGlobalMappingContext()
+{
+	ULocalPlayer* LP = GetLocalPlayer();
+	UEnhancedInputLocalPlayerSubsystem* InputSubsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(LP);
+	const bool bHad = InputSubsystem && GlobalMappingContext && InputSubsystem->HasMappingContext(GlobalMappingContext);
+	if (InputSubsystem && GlobalMappingContext && !bHad)
+	{
+		InputSubsystem->AddMappingContext(GlobalMappingContext, 0);
+	}
+}
+
+void AKicksTeamPlayerController::FocusGameViewport()
+{
+	// Joga teclado e controle para a tela do jogo sem prender o mouse (no PIE o editor continua usável).
+	FInputModeGameAndUI InputMode;
+	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	InputMode.SetHideCursorDuringCapture(false);
+	SetInputMode(InputMode);
+}
+
+void AKicksTeamPlayerController::ReceivedPlayer()
+{
+	Super::ReceivedPlayer();
+	EnsureGlobalMappingContext();
+}
+
+void AKicksTeamPlayerController::PlayerTick(float DeltaTime)
+{
+	Super::PlayerTick(DeltaTime);
+
+	if (ManualKeeper.IsValid())
+	{
+		const auto* State = GetWorld()->GetGameState<AKicksGameState>();
+		if (!ActiveAthlete ||
+			(State && State->GetMatchPhase() != EKicksMatchPhase::Playing))
+		{
+			HandleFlickUpCompleted(FInputActionValue(false));
+		}
+	}
+
+	if (IsLocalController() && GlobalMappingContext)
+	{
+		if (UEnhancedInputLocalPlayerSubsystem* InputSubsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
+		{
+			if (!InputSubsystem->HasMappingContext(GlobalMappingContext))
+			{
+				EnsureGlobalMappingContext();
+			}
+		}
+	}
+}
+
 void AKicksTeamPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	if (const UWorld* World = GetWorld())
@@ -66,6 +118,7 @@ void AKicksTeamPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReaso
 		}
 	}
 
+	if (HasAuthority() && ManualKeeper.IsValid()) ManualKeeper->GetGoalkeeperComponent()->SetManualControl(false);
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -82,6 +135,16 @@ void AKicksTeamPlayerController::OnPossess(APawn* InPawn)
 void AKicksTeamPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
+
+	if (InputComponent && GetNetMode() == NM_Standalone)
+	{
+		InputComponent->BindKey(EKeys::M, IE_Pressed, this, &AKicksTeamPlayerController::SwitchOfflineMap);
+		InputComponent->BindKey(EKeys::Gamepad_Special_Right, IE_Pressed, this, &AKicksTeamPlayerController::SwitchOfflineMap);
+		InputComponent->BindKey(EKeys::T, IE_Pressed, this, &AKicksTeamPlayerController::NextTrainingMode);
+		InputComponent->BindKey(EKeys::Gamepad_Special_Left, IE_Pressed, this, &AKicksTeamPlayerController::NextTrainingMode);
+		InputComponent->BindKey(EKeys::R, IE_Pressed, this, &AKicksTeamPlayerController::ResetDrill);
+		InputComponent->BindKey(EKeys::G, IE_Pressed, this, &AKicksTeamPlayerController::ToggleKeeper);
+	}
 
 	if (UEnhancedInputComponent* EnhancedInput = Cast<UEnhancedInputComponent>(InputComponent))
 	{
@@ -190,7 +253,8 @@ void AKicksTeamPlayerController::SetActiveAthlete(AKicksAthleteCharacter* NewAth
 
 	if (ActiveAthlete)
 	{
-		ActiveAthlete->SetHumanControlled(true);
+		ActiveAthlete->SetHumanControlled(!ManualKeeper.IsValid());
+		ActiveAthlete->SetSprintIntent(!ManualKeeper.IsValid() && bSprintHeld);
 		if (AKicksTeamManager* TeamManager = ResolveTeamManager())
 		{
 			TeamManager->RegisterAthlete(ActiveAthlete);
@@ -241,6 +305,11 @@ void AKicksTeamPlayerController::InitializeCameraRig()
 	}
 }
 
+AKicksAthleteCharacter* AKicksTeamPlayerController::GetFocusedAthlete() const
+{
+	return ManualKeeper.IsValid() ? ManualKeeper.Get() : ActiveAthlete.Get();
+}
+
 void AKicksTeamPlayerController::RefreshCameraTargets()
 {
 	if (!CameraRig)
@@ -249,7 +318,12 @@ void AKicksTeamPlayerController::RefreshCameraTargets()
 	}
 
 	AKicksBall* MatchBall = ResolveMatchBall();
-	if (MatchBall)
+	if (ManualKeeper.IsValid())
+	{
+		CameraRig->SetPrimaryTarget(ManualKeeper.Get());
+		CameraRig->SetSecondaryTarget(nullptr);
+	}
+	else if (MatchBall)
 	{
 		CameraRig->SetPrimaryTarget(MatchBall);
 		CameraRig->SetSecondaryTarget(ActiveAthlete);
@@ -302,7 +376,9 @@ void AKicksTeamPlayerController::SnapCameraToTargets()
 
 bool AKicksTeamPlayerController::CanControlAthleteOnServer(const AKicksAthleteCharacter* Athlete) const
 {
-	if (!HasAuthority() || !Athlete || Athlete->IsSentOff())
+	const auto* State = GetWorld()->GetGameState<AKicksGameState>();
+	if (State && State->GetMatchPhase() == EKicksMatchPhase::Kickoff) return false;
+	if (!HasAuthority() || !Athlete || Athlete->IsSentOff() || ManualKeeper.IsValid())
 	{
 		return false;
 	}
@@ -334,6 +410,7 @@ void AKicksTeamPlayerController::Server_SetSprintIntent_Implementation(bool bWan
 {
 	if (CanControlAthleteOnServer(ActiveAthlete))
 	{
+		bSprintHeld = bWantsSprint;
 		ActiveAthlete->SetSprintIntent(bWantsSprint);
 	}
 }
@@ -352,7 +429,7 @@ void AKicksTeamPlayerController::Server_SetShieldOrJockeyIntent_Implementation(b
 		return;
 	}
 
-	if (ActiveAthlete->IsInOffensiveActionRange())
+	if (ActiveAthlete->HasBallControl())
 	{
 		ActiveAthlete->SetShieldIntent(true);
 	}
@@ -378,10 +455,16 @@ void AKicksTeamPlayerController::Server_ReleasePass_Implementation()
 	}
 }
 
-void AKicksTeamPlayerController::Server_BeginShot_Implementation(EKicksShotType ShotType)
+void AKicksTeamPlayerController::Server_ShootOrTackle_Implementation(EKicksShotType ShotType, bool bLunge)
 {
 	if (!CanControlAthleteOnServer(ActiveAthlete))
 	{
+		return;
+	}
+
+	if (!ActiveAthlete->HasBallControl())
+	{
+		ActiveAthlete->PerformStandingTackleIntent(bLunge);
 		return;
 	}
 
@@ -459,16 +542,56 @@ void AKicksTeamPlayerController::Server_SetGoalkeeperRush_Implementation(bool bR
 	}
 }
 
+void AKicksTeamPlayerController::Server_SetManualKeeper_Implementation(bool bEnabled)
+{
+	if (bEnabled)
+	{
+		if (!CanControlAthleteOnServer(ActiveAthlete) || ActiveAthlete->HasBallControl()) return;
+		if (auto* TeamGK = ResolveTeamGoalkeeper())
+		{
+			ManualKeeper = Cast<AKicksAthleteCharacter>(TeamGK->GetOwner());
+			ActiveAthlete->ApplyMoveIntent(FVector2D::ZeroVector);
+			ActiveAthlete->SetHumanControlled(false);
+			TeamGK->SetManualControl(true);
+		}
+	}
+	else if (ManualKeeper.IsValid())
+	{
+		ManualKeeper->GetGoalkeeperComponent()->SetManualControl(false);
+		ManualKeeper.Reset();
+		if (ActiveAthlete && !ActiveAthlete->IsSentOff())
+		{
+			ActiveAthlete->ApplyMoveIntent(FVector2D::ZeroVector);
+			ActiveAthlete->SetHumanControlled(true);
+			ActiveAthlete->SetSprintIntent(bSprintHeld);
+		}
+	}
+}
+
 void AKicksTeamPlayerController::Server_SetGoalkeeperManualMove_Implementation(const FVector2D& WorldStickAxis)
 {
-	if (!CanControlAthleteOnServer(ActiveAthlete))
-	{
-		return;
-	}
+	if (ManualKeeper.IsValid()) ManualKeeper->GetGoalkeeperComponent()->SetManualMoveInput(WorldStickAxis);
+}
 
-	if (UKicksGoalkeeperComponent* TeamGK = ResolveTeamGoalkeeper())
+void AKicksTeamPlayerController::Server_StopGoalkeeperManualMove_Implementation()
+{
+	if (ManualKeeper.IsValid()) ManualKeeper->GetGoalkeeperComponent()->SetManualMoveInput(FVector2D::ZeroVector);
+}
+
+void AKicksTeamPlayerController::SendKeeperAxis()
+{
+	constexpr double DeadZoneSquared = 0.12 * 0.12;
+	const FVector2D Axis = RightKeeperAxis.SizeSquared() > DeadZoneSquared ? RightKeeperAxis : LeftKeeperAxis;
+	if (Axis.SizeSquared() > DeadZoneSquared)
 	{
-		TeamGK->SetManualMoveInput(WorldStickAxis);
+		bKeeperMoving = true;
+		Server_SetGoalkeeperManualMove(Axis);
+	}
+	else if (bKeeperMoving)
+	{
+		// O último pacote de movimento pode se perder. Confirme a parada uma vez.
+		bKeeperMoving = false;
+		Server_StopGoalkeeperManualMove();
 	}
 }
 
@@ -492,7 +615,7 @@ void AKicksTeamPlayerController::Server_SwitchAthleteClosest_Implementation()
 
 void AKicksTeamPlayerController::Server_SwitchAthleteDirectional_Implementation(const FVector2D& WorldStickAxis)
 {
-	if (!CanControlAthleteOnServer(ActiveAthlete))
+	if (!CanControlAthleteOnServer(ActiveAthlete) || ActiveAthlete->HasBallControl())
 	{
 		return;
 	}
@@ -556,13 +679,24 @@ void AKicksTeamPlayerController::HandleMove(const FInputActionValue& Value)
 		return;
 	}
 
-	const FVector2D MoveAxis = Value.Get<FVector2D>();
+	const FVector2D MoveAxis = ToWorldAxis(Value);
+	if (ManualKeeper.IsValid())
+	{
+		LeftKeeperAxis = MoveAxis;
+		SendKeeperAxis();
+		return;
+	}
 	Server_SetMoveIntent(MoveAxis);
 }
 
 void AKicksTeamPlayerController::HandleMoveCompleted(const FInputActionValue& Value)
 {
-	if (ActiveAthlete)
+	if (ManualKeeper.IsValid())
+	{
+		LeftKeeperAxis = FVector2D::ZeroVector;
+		SendKeeperAxis();
+	}
+	else if (ActiveAthlete)
 	{
 		Server_SetMoveIntent(FVector2D::ZeroVector);
 	}
@@ -590,6 +724,7 @@ void AKicksTeamPlayerController::HandleShieldStarted(const FInputActionValue& Va
 {
 	if (ActiveAthlete)
 	{
+		bShieldHeld = true;
 		Server_SetShieldOrJockeyIntent(true);
 	}
 }
@@ -598,6 +733,7 @@ void AKicksTeamPlayerController::HandleShieldCompleted(const FInputActionValue& 
 {
 	if (ActiveAthlete)
 	{
+		bShieldHeld = false;
 		Server_SetShieldOrJockeyIntent(false);
 	}
 }
@@ -668,21 +804,12 @@ void AKicksTeamPlayerController::HandleShootStarted(const FInputActionValue& Val
 		return;
 	}
 
-	const UKicksShootingComponent* ShootComp = ActiveAthlete->GetShootingComponent();
-	const bool bIsChargingOrTiming = ShootComp && ShootComp->IsChargingOrWindingUp();
-
-	if (bIsChargingOrTiming || ActiveAthlete->IsInOffensiveActionRange())
-	{
-		const EKicksShotType ShotType = bFinesseModifierHeld
-			? EKicksShotType::Finesse
-			: (bChipModifierHeld ? EKicksShotType::Chip : EKicksShotType::Standard);
-
-		Server_BeginShot(ShotType);
-	}
-	else
-	{
-		Server_PerformTackle(EKicksTackleType::Standing);
-	}
+	// Os modificadores podem começar no mesmo quadro que B.
+	const bool bFinesse = bFinesseModifierHeld || IsInputKeyDown(EKeys::Gamepad_RightShoulder) || IsInputKeyDown(EKeys::E);
+	const bool bLunge = bShieldHeld || IsInputKeyDown(EKeys::Gamepad_LeftTrigger) || IsInputKeyDown(EKeys::LeftControl);
+	const EKicksShotType ShotType = bFinesse ? EKicksShotType::Finesse
+		: (bChipModifierHeld ? EKicksShotType::Chip : EKicksShotType::Standard);
+	Server_ShootOrTackle(ShotType, bLunge);
 }
 
 void AKicksTeamPlayerController::HandleShootReleased(const FInputActionValue& Value)
@@ -749,11 +876,12 @@ void AKicksTeamPlayerController::HandleSkillStickTriggered(const FInputActionVal
 		return;
 	}
 
-	const FVector2D StickAxis = Value.Get<FVector2D>();
+	const FVector2D StickAxis = ToWorldAxis(Value);
 
-	if (bRightStickClickHeld && !ActiveAthlete->HasBallControl())
+	if (ManualKeeper.IsValid())
 	{
-		Server_SetGoalkeeperManualMove(StickAxis);
+		RightKeeperAxis = StickAxis;
+		SendKeeperAxis();
 		return;
 	}
 
@@ -775,27 +903,38 @@ void AKicksTeamPlayerController::HandleSkillStickCompleted(const FInputActionVal
 	bDirectionalSwitchConsumed = false;
 	if (ActiveAthlete)
 	{
-		Server_ResetSkillStick();
-		Server_SetGoalkeeperManualMove(FVector2D::ZeroVector);
+		RightKeeperAxis = FVector2D::ZeroVector;
+		if (ManualKeeper.IsValid()) SendKeeperAxis();
+		else Server_ResetSkillStick();
 	}
 }
 
 void AKicksTeamPlayerController::HandleFlickUpStarted(const FInputActionValue& Value)
 {
-	bRightStickClickHeld = true;
-	if (ActiveAthlete && ActiveAthlete->HasBallControl())
+	if (!ActiveAthlete) return;
+	if (ActiveAthlete->HasBallControl())
 	{
 		Server_TriggerFlickUp();
+		return;
+	}
+	const auto* State = GetWorld()->GetGameState<AKicksGameState>();
+	if (!State || State->GetMatchPhase() != EKicksMatchPhase::Playing) return;
+	if (auto* TeamGK = ResolveTeamGoalkeeper())
+	{
+		Server_SetManualKeeper(true);
+		ManualKeeper = Cast<AKicksAthleteCharacter>(TeamGK->GetOwner());
+		SnapCameraToTargets();
 	}
 }
 
 void AKicksTeamPlayerController::HandleFlickUpCompleted(const FInputActionValue& Value)
 {
-	bRightStickClickHeld = false;
-	if (ActiveAthlete)
-	{
-		Server_SetGoalkeeperManualMove(FVector2D::ZeroVector);
-	}
+	if (!ManualKeeper.IsValid()) return;
+	Server_SetManualKeeper(false);
+	ManualKeeper.Reset();
+	bKeeperMoving = false;
+	LeftKeeperAxis = RightKeeperAxis = FVector2D::ZeroVector;
+	RefreshCameraTargets();
 }
 
 void AKicksTeamPlayerController::HandleTacticCycleLeft(const FInputActionValue& Value)
@@ -926,5 +1065,48 @@ void AKicksTeamPlayerController::Server_RequestSubstitution_Implementation(int32
 		{
 			KicksGM->RequestQueueSubstitution(this, OutSlotIndex, BenchIndex);
 		}
+	}
+}
+
+FVector2D AKicksTeamPlayerController::ToWorldAxis(const FInputActionValue& Value) const
+{
+	const FVector2D Axis = Value.Get<FVector2D>();
+	const float Yaw = CameraRig ? CameraRig->GetActorRotation().Yaw : -90.0f;
+	return FVector2D(FRotator(0.0f, Yaw, 0.0f).RotateVector(FVector(Axis.Y, Axis.X, 0.0f)));
+}
+
+void AKicksTeamPlayerController::SwitchOfflineMap()
+{
+	const bool bTraining = GetWorld()->GetAuthGameMode<AKicksTrainingGameMode>() != nullptr;
+	if (auto* GI = GetGameInstance<UKicksGameInstance>())
+	{
+		GI->SetActiveMatchType(bTraining ? EKicksMatchType::CustomMatch : EKicksMatchType::KicksTraining);
+	}
+	UGameplayStatics::OpenLevel(this, bTraining ? TEXT("/Game/Maps/L_KicksStadium") : TEXT("/Game/Maps/L_KicksTraining"));
+}
+
+void AKicksTeamPlayerController::NextTrainingMode()
+{
+	if (auto* GM = GetWorld()->GetAuthGameMode<AKicksTrainingGameMode>())
+	{
+		const auto Mode = GM->GetChallengeComponent()->GetSessionStats().ActiveMode;
+		GM->SetTrainingMode(Mode == EKicksTrainingMode::DribbleCircuit
+			? EKicksTrainingMode::FreePlay1v1 : static_cast<EKicksTrainingMode>(static_cast<int32>(Mode) + 1));
+	}
+}
+
+void AKicksTeamPlayerController::ResetDrill()
+{
+	if (auto* GM = GetWorld()->GetAuthGameMode<AKicksTrainingGameMode>())
+	{
+		GM->ResetTrainingDrill();
+	}
+}
+
+void AKicksTeamPlayerController::ToggleKeeper()
+{
+	if (auto* GM = GetWorld()->GetAuthGameMode<AKicksTrainingGameMode>())
+	{
+		GM->SetGoalkeeperEnabled(!GM->IsGoalkeeperEnabled());
 	}
 }

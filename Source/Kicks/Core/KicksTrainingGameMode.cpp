@@ -9,6 +9,7 @@
 #include "Core/KicksGameState.h"
 #include "Core/KicksPlayerState.h"
 #include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Goalkeeper/KicksGoalkeeperComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Match/KicksGoalVolume.h"
@@ -109,7 +110,7 @@ void AKicksTrainingGameMode::Tick(float DeltaTime)
 	const bool bOutOfPitch = FMath::Abs(BallLoc.X) > (KicksPitchConstants::HalfLengthCm + 150.0f)
 		|| FMath::Abs(BallLoc.Y) > (KicksPitchConstants::HalfWidthCm + 150.0f);
 
-	if (bOutOfPitch)
+	if (bOutOfPitch || BallLoc.Z < -50.0f)
 	{
 		UE_LOG(LogKicks, Log, TEXT("Treino: bola para fora em (%.0f, %.0f)"), BallLoc.X, BallLoc.Y);
 		if (ChallengeComponent)
@@ -135,12 +136,13 @@ void AKicksTrainingGameMode::RegisterGoalScored(EKicksTeamSide ScoringTeam, AKic
 		return;
 	}
 
-	UE_LOG(LogKicks, Log, TEXT("Treino: GOL de %s"), Scorer ? *Scorer->GetAthleteDisplayName() : TEXT("(desconhecido)"));
+	const AKicksBall* MatchBall = KicksGS->GetMatchBall();
+	const FVector ImpactLoc = MatchBall ? MatchBall->GetActorLocation() : FVector(KicksPitchConstants::HalfLengthCm, 0.0f, 100.0f);
+	UE_LOG(LogKicks, Log, TEXT("Treino: GOL de %s (Y=%.0f Z=%.0f cm)"),
+		Scorer ? *Scorer->GetAthleteDisplayName() : TEXT("(desconhecido)"), ImpactLoc.Y, ImpactLoc.Z);
 
 	if (ChallengeComponent)
 	{
-		const AKicksBall* MatchBall = KicksGS->GetMatchBall();
-		const FVector ImpactLoc = MatchBall ? MatchBall->GetActorLocation() : FVector(KicksPitchConstants::HalfLengthCm, 0.0f, 100.0f);
 		ChallengeComponent->NotifyGoalScored(ImpactLoc);
 	}
 
@@ -208,7 +210,7 @@ void AKicksTrainingGameMode::ResetTrainingDrill(bool bRestoreFullStamina)
 	{
 		const float RandY = FMath::FRandRange(-750.0f, 750.0f);
 		BallLoc = FVector(KicksPitchConstants::HalfLengthCm - 2350.0f, RandY, KicksPitchConstants::BallRadiusCm + 2.0f);
-		AttackerLoc = FVector(BallLoc.X - 130.0f, RandY - 40.0f, 92.0f);
+		AttackerLoc = FVector(BallLoc.X - 80.0f, RandY - 25.0f, 92.0f);
 		break;
 	}
 
@@ -216,7 +218,7 @@ void AKicksTrainingGameMode::ResetTrainingDrill(bool bRestoreFullStamina)
 	{
 		const float SpotX = KicksPitchConstants::HalfLengthCm - KicksPitchConstants::PenaltySpotFromGoalCm;
 		BallLoc = FVector(SpotX, 0.0f, KicksPitchConstants::BallRadiusCm + 2.0f);
-		AttackerLoc = FVector(SpotX - 140.0f, 0.0f, 92.0f);
+		AttackerLoc = FVector(SpotX - 80.0f, 0.0f, 92.0f);
 		GKLoc = FVector(KicksPitchConstants::HalfLengthCm - 30.0f, 0.0f, 92.0f);
 		break;
 	}
@@ -234,6 +236,18 @@ void AKicksTrainingGameMode::ResetTrainingDrill(bool bRestoreFullStamina)
 		break;
 	}
 
+	// Desvincula a base antes de mover a bola para não somar seu deslocamento ao do atleta.
+	for (AKicksAthleteCharacter* Athlete : {TrainingAttacker.Get(), TrainingGoalkeeper.Get()})
+	{
+		if (Athlete)
+		{
+			Athlete->SetBase(static_cast<FMovementBaseInterfaceData*>(nullptr));
+			Athlete->GetCharacterMovement()->StopMovementImmediately();
+			Athlete->ConsumeMovementInputVector();
+			Athlete->ApplyMoveIntent(FVector2D::ZeroVector);
+		}
+	}
+
 	if (AKicksBall* MatchBall = KicksGS->GetMatchBall())
 	{
 		if (AKicksAthleteCharacter* CurrentController = MatchBall->GetCurrentControllerAthlete())
@@ -244,6 +258,7 @@ void AKicksTrainingGameMode::ResetTrainingDrill(bool bRestoreFullStamina)
 			}
 		}
 
+		MatchBall->ReleaseControl(nullptr);
 		MatchBall->SetActorLocation(BallLoc, false, nullptr, ETeleportType::TeleportPhysics);
 		if (USphereComponent* Sphere = MatchBall->GetCollisionSphere())
 		{
@@ -274,6 +289,12 @@ void AKicksTrainingGameMode::ResetTrainingDrill(bool bRestoreFullStamina)
 
 	if (TrainingGoalkeeper)
 	{
+		if (auto* GK = TrainingGoalkeeper->GetGoalkeeperComponent())
+		{
+			GK->SetIsGoalkeeperActive(false);
+			GK->SetIsGoalkeeperActive(bGoalkeeperEnabled);
+		}
+		TrainingGoalkeeper->SetActorHiddenInGame(!bGoalkeeperEnabled);
 		const FVector TargetGKLoc = bGoalkeeperEnabled
 			? GKLoc
 			: FVector(0.0f, KicksPitchConstants::HalfWidthCm + 500.0f, 92.0f);
@@ -357,7 +378,7 @@ void AKicksTrainingGameMode::EnsureTrainingActorsInitialized()
 	{
 		FActorSpawnParameters SpawnParams;
 		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-		TrainingAttacker = World->SpawnActor<AKicksAthleteCharacter>(AthleteClass, FVector(0.0f, 0.0f, 92.0f), FRotator::ZeroRotator, SpawnParams);
+		TrainingAttacker = World->SpawnActor<AKicksAthleteCharacter>(AthleteClass, FVector(KicksPitchConstants::HalfLengthCm - 2400.0f, 0.0f, 92.0f), FRotator::ZeroRotator, SpawnParams);
 		if (TrainingAttacker)
 		{
 			TrainingAttacker->SetTeamSide(EKicksTeamSide::Home);
