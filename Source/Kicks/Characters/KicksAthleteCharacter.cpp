@@ -102,6 +102,33 @@ void AKicksAthleteCharacter::BeginPlay()
 	ApplyFallbackAnimatedBody();
 	ApplyTeamKitVisuals();
 	BindActionFeedback();
+	PreloadFeedbackAssets();
+}
+
+void AKicksAthleteCharacter::PreloadFeedbackAssets()
+{
+	// Carregar som e animação na hora do passe/chute travava o jogo por ~60 ms.
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	const TSoftObjectPtr<UAnimSequence> Clips[] = { DribbleSideSequence, DribbleDragBackSequence, DribbleStepoverSequence,
+		DribbleSpinSequence, StumbleSequence, FallSequence };
+	for (const TSoftObjectPtr<UAnimSequence>& Clip : Clips)
+	{
+		if (UAnimSequence* Loaded = Clip.LoadSynchronous())
+		{
+			PreloadedFeedbackAssets.Add(Loaded);
+		}
+	}
+	const TSoftObjectPtr<USoundBase> Sounds[] = { ShotSound, PerfectTimingShotSound, PassSound, GoalkeeperSaveSound, TackleSound };
+	for (const TSoftObjectPtr<USoundBase>& Sound : Sounds)
+	{
+		if (USoundBase* Loaded = Sound.LoadSynchronous())
+		{
+			PreloadedFeedbackAssets.Add(Loaded);
+		}
+	}
 }
 
 void AKicksAthleteCharacter::ApplyFallbackAnimatedBody()

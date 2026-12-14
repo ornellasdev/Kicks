@@ -55,9 +55,26 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|AI|Reception")
 	float ReceptionMeetBallDistanceCm = 420.0f;
 
+	/** Distância ao portador adversário em que a CPU tenta o bote. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|AI|Defending")
+	float AITackleReachCm = 150.0f;
+
+	/** Chance de tentar o bote a cada decisão (o resto do tempo ela só acompanha). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|AI|Defending", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float AITackleChance = 0.55f;
+
+	/** Entre as tentativas, quantas viram carrinho (só de frente ou de lado). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Kicks|AI|Defending", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float AISlideChance = 0.12f;
+
 private:
 	EKicksAIRunCommand ActiveRunCommand = EKicksAIRunCommand::None;
 	float RunCommandTimerRemaining = 0.0f;
+	float TackleDecisionCooldown = 0.0f;
+	float AIShotPowerTarget = 0.55f;
+	float AIShotAimY = 0.0f;
+
+	void TryAITackle(AKicksAthleteCharacter* Athlete, const AKicksAthleteCharacter* Carrier, const FVector& BallLoc, float DeltaTime);
 
 	AKicksBall* ResolveMatchBall() const;
 	/** Move o receptor para o passe; retorna false quando a assistência não se aplica mais. */

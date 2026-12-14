@@ -319,6 +319,10 @@ protected:
 	void ApplyFallbackAnimatedBody();
 	void BindActionFeedback();
 	void PlayActionFeedback(UAnimMontage* Montage, const TSoftObjectPtr<USoundBase>& Sound, float VolumeMultiplier = 1.0f);
+	void PreloadFeedbackAssets();
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UObject>> PreloadedFeedbackAssets;
 
 	UFUNCTION()
 	void HandleShotExecutedFeedback(EKicksShotType ShotType, EKicksTimingResult TimingResult, float FinalPower01);

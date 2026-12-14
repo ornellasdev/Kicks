@@ -4,6 +4,7 @@
 #include "Characters/KicksAthleteCharacter.h"
 #include "Characters/KicksAttributeComponent.h"
 #include "Core/KicksGameState.h"
+#include "Match/KicksRefereeManager.h"
 #include "Controllers/KicksTeamPlayerController.h"
 #include "Shooting/KicksShootingComponent.h"
 #include "Passing/KicksPassingComponent.h"
@@ -88,6 +89,16 @@ void UKicksBallControlComponent::TickComponent(float DeltaTime, ELevelTick TickT
 
 	const auto* State = GetWorld()->GetGameState<AKicksGameState>();
 	if (State && State->GetMatchPhase() == EKicksMatchPhase::Kickoff) return;
+	// Na bola parada só o time que vai cobrar pode dominar a bola.
+	if (State && State->GetMatchPhase() == EKicksMatchPhase::SetPiece && State->GetRefereeManager())
+	{
+		const AKicksAthleteCharacter* Owner = Cast<AKicksAthleteCharacter>(GetOwner());
+		const EKicksTeamSide Awarded = State->GetRefereeManager()->GetActiveSetPieceCall().AwardedTeam;
+		if (Owner && Awarded != EKicksTeamSide::None && Owner->GetTeamSide() != Awarded)
+		{
+			return;
+		}
+	}
 	AKicksBall* MatchBall = ResolveMatchBall();
 	if (!MatchBall)
 	{
