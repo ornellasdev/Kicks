@@ -22,3 +22,5 @@ run_kicks_tests Kicks.Gameplay.Mechanics /Game/Maps/L_KicksTraining -game
 run_kicks_tests Kicks.Gameplay.Keeper /Game/Maps/L_KicksTraining -game
 run_kicks_tests Kicks.Gameplay.Stadium /Game/Maps/L_KicksStadium -game
 run_kicks_tests Kicks.Gameplay.MatchStart /Game/Maps/L_KicksStadium -game
+run_kicks_tests Kicks.Gameplay.LocalTwoPlayers /Game/Maps/L_KicksStadium -game
+run_kicks_tests Kicks.Gameplay.MainMenu /Game/Maps/L_KicksMenu -game

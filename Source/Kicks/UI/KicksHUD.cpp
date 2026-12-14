@@ -127,6 +127,12 @@ void AKicksHUD::DrawHUD()
 	}
 	DrawCenterMessages(KicksGS, bIsTraining);
 
+	if (KicksGS && !bIsTraining && KicksGS->GetMatchPhase() == EKicksMatchPhase::FullTime)
+	{
+		DrawResultScreen(KicksGS);
+		return;
+	}
+
 	if (bShowControlsHint)
 	{
 		DrawControlsHint();
@@ -466,6 +472,32 @@ void AKicksHUD::DrawTrainingTarget(const AKicksTrainingGameMode* TrainingGM)
 // Legenda e debug
 // ============================================================================
 
+void AKicksHUD::DrawResultScreen(const AKicksGameState* KicksGS)
+{
+	const float CenterX = Canvas->ClipX * 0.5f;
+	const float PanelW = S(760.0f);
+	const float PanelH = S(330.0f);
+	const float PanelX = CenterX - PanelW * 0.5f;
+	const float PanelY = Canvas->ClipY * 0.5f - PanelH * 0.5f;
+	UFont* Large = GEngine->GetLargeFont();
+
+	DrawPanel(0.0f, 0.0f, Canvas->ClipX, Canvas->ClipY, FLinearColor(0.0f, 0.0f, 0.0f, 0.55f));
+	DrawPanel(PanelX, PanelY, PanelW, PanelH, FLinearColor(0.05f, 0.05f, 0.08f, 0.92f));
+	DrawPanel(PanelX, PanelY, PanelW, S(6.0f), UKicksBrandTheme::GetNeonGreenColor());
+
+	const int32 Home = KicksGS->GetHomeScore();
+	const int32 Away = KicksGS->GetAwayScore();
+	float Y = PanelY + S(28.0f);
+	Y += DrawTextLine(TEXT("FIM DE JOGO"), UKicksBrandTheme::GetNeonGreenColor(), CenterX, Y, Large, 2.0f, true) + S(10.0f);
+	Y += DrawTextLine(FString::Printf(TEXT("CASA  %d  x  %d  VISITANTE"), Home, Away), UKicksBrandTheme::GetWhiteColor(), CenterX, Y, Large, 2.2f, true) + S(10.0f);
+
+	const FString Verdict = (Home == Away) ? TEXT("Empate")
+		: (Home > Away ? TEXT("Vitória da casa") : TEXT("Vitória do visitante"));
+	Y += DrawTextLine(Verdict, KicksHUDColors::Yellow, CenterX, Y, Large, 1.4f, true) + S(28.0f);
+
+	DrawTextLine(TEXT("Enter / A  jogar de novo      Backspace / B / Start  menu"), KicksHUDColors::Dim, CenterX, Y, Large, 1.0f, true);
+}
+
 void AKicksHUD::DrawControlsHint()
 {
 	static const TCHAR* Lines[] = {
@@ -492,8 +524,8 @@ void AKicksHUD::DrawControlsHint()
 	if (bOffline)
 	{
 		const TCHAR* Hint = ResolveTrainingGameMode()
-			? TEXT("M / Menu  Partida    T / View  Desafio    R  Repor bola    G  Goleiro")
-			: TEXT("M / Menu  Treino    Goleiro: segure R3 / F e mova com LS / WASD ou RS / setas");
+			? TEXT("Start / Backspace  Menu    M  Partida    T / View  Desafio    R  Repor bola    G  Goleiro")
+			: TEXT("Start / Backspace  Menu    M  Treino    Goleiro: segure R3 / F e mova com LS / WASD ou RS / setas");
 		DrawTextLine(Hint, UKicksBrandTheme::GetNeonGreenColor(), X, Y, Small, 1.0f);
 	}
 }

@@ -96,6 +96,8 @@ void AKicksTeamPlayerController::PlayerTick(float DeltaTime)
 		}
 	}
 
+	UpdateResultScreenInput();
+
 	if (IsLocalController() && GlobalMappingContext)
 	{
 		if (UEnhancedInputLocalPlayerSubsystem* InputSubsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
@@ -139,11 +141,12 @@ void AKicksTeamPlayerController::SetupInputComponent()
 	if (InputComponent && GetNetMode() == NM_Standalone)
 	{
 		InputComponent->BindKey(EKeys::M, IE_Pressed, this, &AKicksTeamPlayerController::SwitchOfflineMap);
-		InputComponent->BindKey(EKeys::Gamepad_Special_Right, IE_Pressed, this, &AKicksTeamPlayerController::SwitchOfflineMap);
+		InputComponent->BindKey(EKeys::Gamepad_Special_Right, IE_Pressed, this, &AKicksTeamPlayerController::ReturnToMainMenu);
 		InputComponent->BindKey(EKeys::T, IE_Pressed, this, &AKicksTeamPlayerController::NextTrainingMode);
 		InputComponent->BindKey(EKeys::Gamepad_Special_Left, IE_Pressed, this, &AKicksTeamPlayerController::NextTrainingMode);
 		InputComponent->BindKey(EKeys::R, IE_Pressed, this, &AKicksTeamPlayerController::ResetDrill);
 		InputComponent->BindKey(EKeys::G, IE_Pressed, this, &AKicksTeamPlayerController::ToggleKeeper);
+		InputComponent->BindKey(EKeys::BackSpace, IE_Pressed, this, &AKicksTeamPlayerController::ReturnToMainMenu);
 	}
 
 	if (UEnhancedInputComponent* EnhancedInput = Cast<UEnhancedInputComponent>(InputComponent))
@@ -1080,9 +1083,59 @@ void AKicksTeamPlayerController::SwitchOfflineMap()
 	const bool bTraining = GetWorld()->GetAuthGameMode<AKicksTrainingGameMode>() != nullptr;
 	if (auto* GI = GetGameInstance<UKicksGameInstance>())
 	{
-		GI->SetActiveMatchType(bTraining ? EKicksMatchType::CustomMatch : EKicksMatchType::KicksTraining);
+		GI->StartOfflineSession(bTraining ? EKicksOfflineMode::VersusCPU : EKicksOfflineMode::Training);
 	}
-	UGameplayStatics::OpenLevel(this, bTraining ? TEXT("/Game/Maps/L_KicksStadium") : TEXT("/Game/Maps/L_KicksTraining"));
+}
+
+void AKicksTeamPlayerController::ReturnToMainMenu()
+{
+	if (auto* GI = GetGameInstance<UKicksGameInstance>())
+	{
+		GI->ReturnToMainMenu();
+	}
+}
+
+bool AKicksTeamPlayerController::IsPrimaryLocalPlayer() const
+{
+	const UGameInstance* GI = GetGameInstance();
+	return IsLocalController() && GI && GetLocalPlayer() == GI->GetFirstGamePlayer();
+}
+
+void AKicksTeamPlayerController::UpdateResultScreenInput()
+{
+	// #16: tela de resultado no fim de jogo — só o jogador 1 decide, para os dois não brigarem pelo botão.
+	const AKicksGameState* State = GetWorld() ? GetWorld()->GetGameState<AKicksGameState>() : nullptr;
+	if (!State || State->GetMatchPhase() != EKicksMatchPhase::FullTime || !IsPrimaryLocalPlayer() || bResultChoiceMade)
+	{
+		return;
+	}
+
+	UKicksGameInstance* GI = GetGameInstance<UKicksGameInstance>();
+	if (!GI)
+	{
+		return;
+	}
+
+	static const FKey ReplayKeys[] = { EKeys::Enter, EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Bottom };
+	static const FKey MenuKeys[] = { EKeys::Gamepad_FaceButton_Right };
+	for (const FKey& Key : ReplayKeys)
+	{
+		if (WasInputKeyJustPressed(Key))
+		{
+			bResultChoiceMade = true;
+			GI->RestartOfflineSession();
+			return;
+		}
+	}
+	for (const FKey& Key : MenuKeys)
+	{
+		if (WasInputKeyJustPressed(Key))
+		{
+			bResultChoiceMade = true;
+			GI->ReturnToMainMenu();
+			return;
+		}
+	}
 }
 
 void AKicksTeamPlayerController::NextTrainingMode()

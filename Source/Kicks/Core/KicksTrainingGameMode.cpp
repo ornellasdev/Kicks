@@ -36,6 +36,7 @@ void AKicksTrainingGameMode::BeginPlay()
 	if (UKicksGameInstance* KicksGI = GetGameInstance<UKicksGameInstance>())
 	{
 		KicksGI->SetActiveMatchType(EKicksMatchType::KicksTraining);
+		KicksGI->EnsureLocalPlayerCount(1);
 	}
 
 	EnsureTrainingActorsInitialized();
