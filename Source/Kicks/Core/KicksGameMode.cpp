@@ -62,6 +62,12 @@ void AKicksGameMode::BeginPlay()
 		}
 		PrepareKickoff(KicksGS, EKicksTeamSide::Home);
 	}
+
+	// #15: partida local com 2 controles — o 2º jogador entra pelo PostLogin e fica com o lado Away.
+	if (UKicksGameInstance* KicksGI = GetGameInstance<UKicksGameInstance>())
+	{
+		KicksGI->EnsureLocalPlayerCount(KicksGI->WantsLocalTwoPlayers() ? 2 : 1);
+	}
 }
 
 void AKicksGameMode::PostLogin(APlayerController* NewPlayer)

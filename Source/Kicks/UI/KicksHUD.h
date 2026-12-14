@@ -94,6 +94,8 @@ private:
 	void DrawBallMarker(const AKicksBall* Ball, const AKicksAthleteCharacter* ActiveAthlete);
 	void DrawTrainingTarget(const AKicksTrainingGameMode* TrainingGM);
 	void DrawControlsHint();
+	/** Tela de resultado no fim de jogo (#16). */
+	void DrawResultScreen(const AKicksGameState* KicksGS);
 	void DrawDebugOverlay(const AKicksGameState* KicksGS, const AKicksAthleteCharacter* ActiveAthlete, const AKicksTrainingGameMode* TrainingGM);
 
 	// --- Utilitários ---

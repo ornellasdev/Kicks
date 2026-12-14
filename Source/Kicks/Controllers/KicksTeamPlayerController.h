@@ -65,6 +65,11 @@ protected:
 	/** Dá foco de teclado/controle ao viewport do jogo sem travar o mouse. */
 	void FocusGameViewport();
 	void SwitchOfflineMap();
+	void ReturnToMainMenu();
+	bool IsPrimaryLocalPlayer() const;
+	/** Fim de jogo (#16): Enter/A jogam de novo, Backspace/B voltam ao menu. */
+	void UpdateResultScreenInput();
+	bool bResultChoiceMade = false;
 	void NextTrainingMode();
 	void ResetDrill();
 	void ToggleKeeper();

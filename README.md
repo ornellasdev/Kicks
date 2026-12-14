@@ -19,11 +19,12 @@
 
 ## Jogar no Linux
 
-O jogo abre no treino contra o goleiro. Com a Unreal 5.9.0 Preview 2 instalada, use `Tools/launch_editor_linux.sh -game` após compilar o editor. Para gerar o pacote, execute `Tools/package_linux.sh`. Para jogar sem o editor, abra `Saved/StagedBuilds/Linux/Kicks.sh` mantendo as pastas ao lado dele.
+O jogo abre no **menu principal** (`L_KicksMenu`): Treino 1v1 contra o goleiro, Partida contra a CPU, Partida com 2 jogadores no mesmo PC (jogador 1 na casa, jogador 2 no visitante, mesma câmera) e Sair. Escolha com W/S ou o direcional e confirme com Enter/Espaço ou A. No fim da partida, a tela de resultado oferece jogar de novo (Enter / A) ou voltar ao menu (Backspace / B / Start). Com a Unreal 5.9.0 Preview 2 instalada, use `Tools/launch_editor_linux.sh -game` após compilar o editor. Para gerar o pacote, execute `Tools/package_linux.sh`. Para jogar sem o editor, abra `Saved/StagedBuilds/Linux/Kicks.sh` mantendo as pastas ao lado dele.
 
 | Ação offline | Teclado | Controle |
 | --- | --- | --- |
-| Alternar entre treino e estádio | M | Menu |
+| Voltar ao menu principal | Backspace | Start (Menu) |
+| Alternar entre treino e estádio | M | — |
 | Próximo desafio de treino | T | View |
 | Repor bola e recuperar stamina | R | — |
 | Ativar ou desativar goleiro no treino | G | — |

@@ -54,8 +54,8 @@ O 11v11 offline contra a CPU está mais longe: `UKicksTacticalAIComponent` só p
 | :--- | :--- | :--- | :--- |
 | P2.1 | IA com a bola | IA que domina a bola anda até o slot e nunca passa/chuta. | Decisão simples do portador (passar ao livre, chutar na área, conduzir) + pressão leve, sem desarme automático (GDD 03, seção 4). |
 | P2.2 | Troca automática no passe | Humano continua no passador; só troca com `L1`. | Trocar para o receptor quando o passe sai. |
-| P2.3 | Multiplayer local (2 controles) | Sem `CreatePlayer`; 1v1 humano só pelo caminho online. | Segundo jogador local no `GameMode`, atribuído ao lado Away. |
-| P2.4 | Fluxo de jogo | Sem menu, tela de resultado ou troca de mapa. | `WBP_MainMenu` (Treino / Partida) e tela de resultado no `FullTime`. |
+| P2.3 | Multiplayer local (2 controles) | Sem `CreatePlayer`; 1v1 humano só pelo caminho online. | Segundo jogador local no `GameMode`, atribuído ao lado Away. Entregue: `UKicksGameInstance::EnsureLocalPlayerCount` + redistribuição dos controles. |
+| P2.4 | Fluxo de jogo | Sem menu, tela de resultado ou troca de mapa. | `WBP_MainMenu` (Treino / Partida) e tela de resultado no `FullTime`. Entregue em Canvas: `L_KicksMenu` + `AKicksMenuGameMode`/`AKicksMenuHUD`, resultado em `AKicksHUD`. |
 
 ---
 

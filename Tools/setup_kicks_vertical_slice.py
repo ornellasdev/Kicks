@@ -533,7 +533,8 @@ def add_center_marks(actor_subsys, material):
     spot.static_mesh_component.set_cast_shadow(False)
 
 
-def build_pitch_level(level_path: str, gamemode_bp: unreal.Blueprint, mats: dict) -> None:
+def build_pitch_level(level_path: str, gamemode_bp, mats: dict) -> None:
+    """gamemode_bp: Blueprint de GameMode ou uma classe C++ (ex.: unreal.KicksMenuGameMode.static_class())."""
     level_subsys = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     actor_subsys = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     editor_subsys = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
@@ -682,7 +683,8 @@ def build_pitch_level(level_path: str, gamemode_bp: unreal.Blueprint, mats: dict
     gm_name = "None"
     if world:
         ws = world.get_world_settings()
-        ws.set_editor_property("default_game_mode", gamemode_bp.generated_class())
+        gm_class = gamemode_bp.generated_class() if isinstance(gamemode_bp, unreal.Blueprint) else gamemode_bp
+        ws.set_editor_property("default_game_mode", gm_class)
         gm_cls = ws.get_editor_property("default_game_mode")
         gm_name = gm_cls.get_name() if gm_cls else "None"
 
@@ -709,6 +711,8 @@ def main() -> None:
     ensure_dir("/Game/Maps")
     build_pitch_level("/Game/Maps/L_KicksTraining", bps["training_gm"], mats)
     build_pitch_level("/Game/Maps/L_KicksStadium", bps["match_gm"], mats)
+    # Menu principal offline (#16): mesmo campo como fundo, GameMode C++ sem atletas.
+    build_pitch_level("/Game/Maps/L_KicksMenu", unreal.KicksMenuGameMode.static_class(), mats)
 
     EDITOR_ASSET.save_directory("/Game", only_if_is_dirty=True, recursive=True)
     unreal.log("KICKS Setup: Vertical Slice completo criado com sucesso!")
