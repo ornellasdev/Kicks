@@ -229,6 +229,11 @@ void AKicksRefereeManager::TriggerSetPiece(const FKicksRefereeCall& Call)
 		{
 			BallControl->ReleaseBallControl();
 		}
+		// O goleiro segura a bola sem o BallControl: solta direto na bola.
+		if (MatchBall->GetCurrentControllerAthlete() == CurrentController)
+		{
+			MatchBall->ReleaseControl(CurrentController);
+		}
 	}
 
 	MatchBall->SetActorLocation(Call.SpotLocation, false, nullptr, ETeleportType::TeleportPhysics);

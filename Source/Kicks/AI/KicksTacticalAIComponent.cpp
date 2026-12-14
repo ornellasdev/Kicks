@@ -2,7 +2,9 @@
 #include "Ball/KicksBall.h"
 #include "Characters/KicksAthleteCharacter.h"
 #include "Core/KicksGameState.h"
+#include "Defending/KicksDefendingComponent.h"
 #include "Engine/World.h"
+#include "Match/KicksRefereeManager.h"
 #include "Movement/KicksStaminaComponent.h"
 #include "Passing/KicksPassingComponent.h"
 #include "Shooting/KicksShootingComponent.h"
@@ -74,9 +76,18 @@ void UKicksTacticalAIComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 	}
 
 	const auto* State = GetWorld()->GetGameState<AKicksGameState>();
-	if (!State || State->GetMatchPhase() != EKicksMatchPhase::Playing)
+	// Na bola parada, só o cobrador do time beneficiado age: vai até a bola e repõe.
+	bool bSetPieceTaker = false;
+	if (State && State->GetMatchPhase() == EKicksMatchPhase::SetPiece && State->GetRefereeManager())
+	{
+		const EKicksTeamSide Awarded = State->GetRefereeManager()->GetActiveSetPieceCall().AwardedTeam;
+		bSetPieceTaker = Awarded == Athlete->GetTeamSide() && !Athlete->IsGoalkeeper()
+			&& TeamManager->FindClosestOutfieldAthleteToPoint(MatchBall->GetActorLocation(), nullptr) == Athlete;
+	}
+	if (!State || (State->GetMatchPhase() != EKicksMatchPhase::Playing && !bSetPieceTaker))
 	{
 		Athlete->SetSprintIntent(false);
+		Athlete->ApplyMoveIntent(FVector2D::ZeroVector);
 		return;
 	}
 
@@ -95,6 +106,13 @@ void UKicksTacticalAIComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 		const float Sign = Athlete->GetTeamSide() == EKicksTeamSide::Home ? 1.f : -1.f;
 		TargetLocation = FVector(Sign * KicksPitchConstants::HalfLengthCm, 0, 0);
 		const FVector ToGoal = TargetLocation - Athlete->GetActorLocation();
+		// Mira um canto (sorteado a cada chute) em vez de sempre o meio do gol.
+		// A mira do chute sai da direção do movimento, então o portador já corre para esse lado.
+		if (FMath::IsNearlyZero(AIShotAimY))
+		{
+			AIShotAimY = FMath::FRandRange(220.f, 320.f) * (FMath::RandBool() ? 1.f : -1.f);
+		}
+		TargetLocation.Y = AIShotAimY;
 		const bool bCanShoot = ToGoal.Size2D() < 1850.f && FMath::Abs(ToGoal.Y) < 1050.f;
 		auto* Shot = Athlete->GetShootingComponent();
 		auto* Pass = Athlete->GetPassingComponent();
@@ -103,18 +121,23 @@ void UKicksTacticalAIComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 			Pass->CancelPassCharge();
 			if (!Shot->IsChargingOrWindingUp())
 			{
-				Athlete->BeginShotIntent(EKicksShotType::Standard);
+				const float Dist01 = FMath::Clamp(ToGoal.Size2D() / 1850.f, 0.f, 1.f);
+				AIShotPowerTarget = FMath::Clamp(FMath::Lerp(0.4f, 0.75f, Dist01) + FMath::FRandRange(-0.08f, 0.08f), 0.3f, 0.85f);
+				Athlete->BeginShotIntent(FMath::FRand() < 0.2f ? EKicksShotType::Finesse : EKicksShotType::Standard);
 			}
-			else if (Shot->GetCurrentShotPower() >= 0.55f)
+			else if (Shot->GetCurrentShotPower() >= AIShotPowerTarget)
 			{
 				Athlete->ReleaseShotIntent();
+				AIShotAimY = 0.f;
 			}
 		}
 		else
 		{
 			// Procura um companheiro à frente com espaço para receber.
 			const auto* Opponents = State->GetTeamManager(Sign > 0 ? EKicksTeamSide::Away : EKicksTeamSide::Home);
-			float BestGain = 600.f;
+			// Na cobrança vale qualquer companheiro livre, até para trás.
+			const float MinGain = bSetPieceTaker ? -100000.f : 600.f;
+			float BestGain = MinGain;
 			for (const auto* Mate : TeamManager->GetRoster())
 			{
 				if (!Mate || Mate->IsGoalkeeper() || Mate->IsSentOff()) continue;
@@ -126,7 +149,7 @@ void UKicksTacticalAIComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 				TargetLocation = Mate->GetActorLocation();
 				BestGain = Gain;
 			}
-			if (BestGain > 600.f)
+			if (BestGain > MinGain)
 			{
 				if (!Pass->IsChargingPass()) Athlete->BeginPassIntent(EKicksPassType::Short);
 				else if (Pass->GetCurrentPassPower() >= 0.6f) Athlete->ReleasePassIntent();
@@ -191,6 +214,11 @@ void UKicksTacticalAIComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 		&& FVector::Dist2D(AthleteLoc, BallLoc) <= JockeyShadowDistanceCm;
 
 	Athlete->SetJockeyIntent(bShadowOpponentCarrier);
+
+	if (BallOwner && !bKeeperHolding && BallOwner->GetTeamSide() != Athlete->GetTeamSide())
+	{
+		TryAITackle(Athlete, BallOwner, BallLoc, DeltaTime);
+	}
 
 	if (DistToTarget <= (bContestBall ? 65.f : AnchorArrivalToleranceCm))
 	{
@@ -316,4 +344,48 @@ bool UKicksTacticalAIComponent::RunToIncomingPass(AKicksAthleteCharacter* Athlet
 	Athlete->ApplyMoveIntent(FVector2D(Dir.X, Dir.Y));
 	Athlete->SetSprintIntent(Athlete->IsIncomingThroughBall() || Dist > 450.0f);
 	return true;
+}
+
+void UKicksTacticalAIComponent::TryAITackle(AKicksAthleteCharacter* Athlete, const AKicksAthleteCharacter* Carrier, const FVector& BallLoc, float DeltaTime)
+{
+	TackleDecisionCooldown = FMath::Max(0.0f, TackleDecisionCooldown - DeltaTime);
+	if (TackleDecisionCooldown > 0.0f || Athlete->IsStaggered() || Carrier->IsGoalkeeper())
+	{
+		return;
+	}
+	const UKicksDefendingComponent* Defending = Athlete->GetDefendingComponent();
+	if (!Defending || Defending->IsDefendingActionBusy())
+	{
+		return;
+	}
+
+	const FVector ToBall(BallLoc.X - Athlete->GetActorLocation().X, BallLoc.Y - Athlete->GetActorLocation().Y, 0.0f);
+	const float Dist = ToBall.Size();
+	if (Dist > AITackleReachCm || Dist < KINDA_SMALL_NUMBER)
+	{
+		return;
+	}
+	// Só dá o bote virado para a bola, senão erra e vira falta por trás.
+	if (FVector::DotProduct(Athlete->GetActorForwardVector().GetSafeNormal2D(), ToBall / Dist) < 0.5f)
+	{
+		return;
+	}
+
+	// Decide de tempos em tempos para não virar uma metralhadora de botes.
+	TackleDecisionCooldown = FMath::FRandRange(0.8f, 1.5f);
+	if (FMath::FRand() > AITackleChance)
+	{
+		return;
+	}
+
+	const FVector CarrierFacing = Carrier->GetActorForwardVector().GetSafeNormal2D();
+	const bool bFromBehind = FVector::DotProduct(CarrierFacing, ToBall / Dist) > 0.55f;
+	if (!bFromBehind && Dist > 100.0f && FMath::FRand() < AISlideChance)
+	{
+		Athlete->PerformSlidingTackleIntent();
+	}
+	else
+	{
+		Athlete->PerformStandingTackleIntent(false);
+	}
 }

@@ -81,6 +81,20 @@ void UKicksGoalkeeperComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 	if (!bIsGoalkeeperActive || !GK->HasAuthority()) return;
 
 	const auto* State = GetWorld()->GetGameState<AKicksGameState>();
+	// Fora do jogo corrido (bola parada, gol, intervalo) o goleiro solta a bola:
+	// se continuasse segurando, a bola voltava às mãos e o árbitro reiniciava a cobrança a cada tick.
+	if (State && State->GetMatchPhase() != EKicksMatchPhase::Playing && GKState == EKicksGoalkeeperState::HoldingBall)
+	{
+		if (AKicksBall* HeldBall = ResolveMatchBall())
+		{
+			if (HeldBall->GetCurrentControllerAthlete() == GK)
+			{
+				HeldBall->ReleaseControl(GK);
+			}
+		}
+		GKState = EKicksGoalkeeperState::Positioning;
+		StateTimerRemaining = 0.0f;
+	}
 	if (State && State->GetMatchPhase() == EKicksMatchPhase::Kickoff)
 	{
 		GKState = EKicksGoalkeeperState::Positioning;
@@ -125,7 +139,11 @@ void UKicksGoalkeeperComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 		}
 		// Mesmo na queda, as mãos não podem arrastar a bola para dentro da rede.
 		HoldLoc.X = GoalCenter.X + Infield * FMath::Max(45.0, (HoldLoc.X - GoalCenter.X) * Infield);
-		HoldLoc.Z = FMath::Max(HoldLoc.Z, double(KicksPitchConstants::BallRadiusCm + 2.f));
+		// Altura medida do gramado, não da cápsula: a bola encostada na cápsula empurrava o goleiro
+		// para cima, a bola subia junto e os dois iam para o céu.
+		const double FeetZ = Position.Z - GK->GetSimpleCollisionHalfHeight();
+		HoldLoc.Z = FMath::Clamp(HoldLoc.Z, double(KicksPitchConstants::BallRadiusCm + 2.f), FMath::Max(FeetZ, 0.0) + 125.0);
+		HoldLoc.Z = FMath::Min(HoldLoc.Z, 140.0);
 		MatchBall->SetActorLocation(HoldLoc, false, nullptr, ETeleportType::TeleportPhysics);
 		MatchBall->SetControlledVelocity(FVector::ZeroVector, GK);
 
